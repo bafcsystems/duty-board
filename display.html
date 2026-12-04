@@ -498,7 +498,7 @@ const TOWNS={BRYA:'Bryn Athyn',LMOR:'Lower Moreland Township',UMOR:'Upper Morela
 const DEMO=new URLSearchParams(location.search).has('demo');
 const HOLD=new URLSearchParams(location.search).has('hold'); // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-03b';
+const VERSION='2026-12-04a';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -508,7 +508,7 @@ const SAMPLE_APP=[
 const SAMPLE_ANN=[
   {type:'Training',title:'Monday Night Drill: Vehicle Extrication',when:'Monday 1900 · Station 19-1',details:'Sample: bring full PPE. Hands-on with new spreaders and cutters.'},
   {type:'Birthday',title:'Happy Birthday!',when:'This week',details:'Sample: names would come from the Google Sheet.'},
-  {type:'Notice',title:'Monthly Company Meeting',when:'Second Tuesday · 1930',details:'Sample: all members encouraged to attend.'}];
+  {type:'Notice',title:'Monthly Company Meeting',when:'First Tuesday · 1930',details:'Sample: all members encouraged to attend.'}];
 const H=36e5,EMS=['EMT','AEMT','Paramedic','MD'],FIRE=['FF','INT','EXT','AO','Fire Police'];
 
 const $=s=>document.querySelector(s);
@@ -861,8 +861,8 @@ const QUOTES=[
 ];
 let quoteLast=-1;
 const pickQuote=()=>{let i;do{i=Math.floor(Math.random()*QUOTES.length)}while(QUOTES.length>1&&i===quoteLast);quoteLast=i;return QUOTES[i]};
-// Fred 12/1: BOD = 2nd Tuesday of the month, 1930, Borough Hall or Zoom. The Meetings calendar wins if it has the meeting
-// (moved dates); otherwise the 2nd-Tuesday rule. Slide shows from 7 days before (same weekday, from midnight) until the start time.
+// Fred 12/4: BOD = 1st Tuesday of the month (was 2nd), 1930, Borough Hall or Zoom. The Meetings calendar wins if it has the meeting
+// (moved dates); otherwise the 1st-Tuesday rule. Slide shows from 7 days before (same weekday, from midnight) until the start time.
 // Zoom link is the admin setting bod_zoom (members-only, loaded after sign-in); never written in this public file (R-007, 12/3).
 const bodZoom=()=>DEMO?'https://example.org/sample-meeting':String(settings.bod_zoom||'').trim();
 function bodQr(){const z=bodZoom();if(!z||typeof qrcode!=='function')return '';
@@ -871,7 +871,7 @@ function bodQr(){const z=bodZoom();if(!z||typeof qrcode!=='function')return '';
 function bodNext(now=new Date()){
   const ev=(events||[]).filter(e=>/board of directors|\bbod\b/i.test(e.title||'')&&D(e.starts_at)>now).sort((a,b)=>D(a.starts_at)-D(b.starts_at))[0];
   if(ev)return D(ev.starts_at);
-  for(let i=0;i<3;i++){const f=new Date(now.getFullYear(),now.getMonth()+i,1);const d=new Date(f.getFullYear(),f.getMonth(),1+((2-f.getDay()+7)%7)+7,19,30);
+  for(let i=0;i<3;i++){const f=new Date(now.getFullYear(),now.getMonth()+i,1);const d=new Date(f.getFullYear(),f.getMonth(),1+((2-f.getDay()+7)%7),19,30);
     if(+d>+now)return d}}
 function bodShow(now=new Date()){const d=bodNext(now);if(!d)return false;const from=new Date(d.getFullYear(),d.getMonth(),d.getDate()-7);return +now>=+from&&+now<+d}
 function rotNow(now=new Date()){const d=now.getDate(),y=now.getFullYear(),m=now.getMonth(),last=new Date(y,m+1,0).getDate();
