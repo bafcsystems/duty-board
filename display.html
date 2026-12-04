@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BAFC Display">
+<meta name="robots" content="noindex, nofollow">
+<title>BAFC Station Display</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0e11;--panel:#141920;--panel2:#1a2029;--line:#262e38;--ink:#eef1f4;--mute:#8d98a5;--red:#c62828;--red2:#8e1b1b;--blue:#1f5fae;--blue2:#163f73;--gold:#e8b33a;--green:#2e7d4a;--amber:#b7861b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;overflow:hidden}
+.hide{display:none!important}
+.cond{font-family:"Barlow Condensed",sans-serif}
+
+/* ---------- layout ---------- */
+#app{display:grid;grid-template-columns:22vw 1fr;height:100vh}
+#side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:2.2vh 1.4vw;gap:2vh}
+#main{position:relative;display:flex;flex-direction:column;overflow:hidden}
+.brand{text-align:center}
+.brand .logo{display:block;margin:0 auto;height:19vh;width:auto;max-width:100%;filter:drop-shadow(0 .4vh 1vh #0008)}
+.brand .n1{font:700 2.9vh/1.05 "Barlow Condensed";letter-spacing:.03em}
+.brand .n2{font:600 2.2vh/1.2 "Barlow Condensed";color:var(--gold);letter-spacing:.12em;margin-top:.4vh}
+.plt{text-align:center;font:700 4.4vh/1 "Barlow Condensed";letter-spacing:.04em;padding:1vh 0;border-block:1px solid var(--line)}
+.plt small{display:block;font:500 1.6vh Barlow;color:var(--mute);letter-spacing:0;margin-top:.5vh}
+.staffbox{border-radius:1vh;padding:1.2vh 1vw;text-align:center}
+.staffbox .big{font:700 4.6vh/1.05 "Barlow Condensed"}.staffbox .lbl{font-size:1.7vh;margin-top:.4vh}
+.staffbox.ok{background:#173d26}.staffbox.warn{background:#4d3a0c}.staffbox.bad{background:var(--red2)}
+.wx{display:grid;gap:1vh}
+.wxnow{display:flex;align-items:center;gap:1vw;justify-content:center}
+.wxnow .t{font:700 6.4vh/1 "Barlow Condensed"}.wxnow .c{font-size:1.9vh;color:var(--mute);line-height:1.2}
+.wxdays{display:grid;gap:.6vh}
+.wxd{display:grid;grid-template-columns:1fr auto;font-size:1.9vh;padding:.5vh 0;border-top:1px solid var(--line)}
+.wxd span:last-child{font-weight:600}
+.clock{margin-top:auto;text-align:center}
+.clock .tm{font:700 9vh/1 "Barlow Condensed";font-variant-numeric:tabular-nums}
+.clock .dt{font-size:2vh;color:var(--mute)}
+
+/* ---------- slides ---------- */
+.slidehead{display:flex;align-items:center;gap:1.2vw;padding:1.6vh 2vw;background:var(--panel2);border-bottom:1px solid var(--line)}
+.slidehead h1{margin:0;font:700 4vh/1 "Barlow Condensed";letter-spacing:.03em}
+.slidehead .sub{color:var(--mute);font-size:1.8vh}
+.slidehead .dots{margin-left:auto;display:flex;gap:.5vw}
+.dot{width:1vh;height:1vh;border-radius:50%;background:var(--line)}.dot.on{background:var(--gold)}
+#alertbar{display:grid;gap:.4vh;padding:.8vh 1.4vw;background:var(--bg)}
+.wxa{display:flex;gap:1vw;align-items:center;padding:.9vh 1.2vw;border-radius:.8vh;font:600 2.2vh Barlow;border:.3vh solid}
+.wxa b{font:700 2.8vh "Barlow Condensed";letter-spacing:.05em;white-space:nowrap}
+.wxa span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wxa.warning{background:#d32f2f;color:#fff;border-color:#ff8a80}
+.wxa.watch{background:#ffd600;color:#111;border-color:#fff59d}
+.wxa.pin{background:#1f3a5c;color:#fff;border-color:#4f7db3}.wxa.pin b{white-space:normal}
+.evtag{display:inline-block;font:700 1.6vh Barlow;padding:.1vh .6vw;border-radius:.6vh;color:#fff;margin-right:.6vw;vertical-align:middle}
+.wxa.advisory{background:#37474f;color:#fff;border-color:#90a4ae}
+#run.wx-warning .top{background:#d32f2f!important;color:#fff}
+#run.wx-watch .top{background:#ffd600!important;color:#111}
+#run.wx-advisory .top{background:#37474f!important;color:#fff}
+.patches{display:flex;justify-content:center;gap:.8vw;margin-top:1vh}
+.patch{height:17vh;width:auto;max-width:100%;filter:drop-shadow(0 .3vh .8vh #0006)}
+@media (min-width:821px) and (orientation:landscape){#side.busy .brand .logo{height:15vh}#side.busy .patch{height:12vh}#side.busy .patch-ph{width:12vh;height:12vh}#side.busy{gap:1.4vh}}
+.patch-ph{width:17vh;height:17vh;border-radius:50%;border:.4vh dashed #4a5563;display:grid;place-items:center;text-align:center;color:var(--mute);font:600 1.4vh/1.1 Barlow;background:#0e1216}
+.patch-ph b{display:block;font:700 4vh/1 "Barlow Condensed";color:var(--ink)}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;transition:opacity .6s}
+.slide.on{opacity:1;z-index:1}
+#slides{position:relative;flex:1}
+.body{flex:1;overflow:hidden;padding:2vh 2vw}
+.body.flush{padding:0}.body.flush iframe.fill{border-radius:0}
+.rtag{font:800 1.5vh/1 "Barlow Condensed";font-style:normal;letter-spacing:.1em;padding:.4vh .5vw;border-radius:.5vh;margin-left:.7vw;vertical-align:middle;display:inline-block}
+.rtag.p{background:#c62828;color:#fff}.rtag.s{background:#455a64;color:#fff}
+.unit .id .rtag{font-size:2vh;vertical-align:.8vh}.amb .u b .rtag{font-size:1.3vh;vertical-align:.3vh;margin-left:.5vw}
+.rotline{display:flex;align-items:center;gap:1vw;flex-wrap:wrap;background:var(--panel);border-radius:1vh;padding:1vh 1.2vw;margin-bottom:1.6vh;border-left:.8vh solid #c62828;font:600 2.2vh Barlow}
+.rotline span{font:700 2.2vh "Barlow Condensed";letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.rotline b{font:800 2.8vh "Barlow Condensed";background:#c62828;color:#fff;padding:.2vh .7vw;border-radius:.6vh}.rotline b.s{background:#455a64}
+.rotline em{font-style:normal;color:var(--mute);margin-left:auto}
+.rotline.fire{border-left-color:#e65100;margin-top:-.8vh}.rotline.fire b{background:#e65100}
+/* quotes */
+.qt{height:100%;display:flex;flex-direction:column;justify-content:center;padding:2vh 7vw 2vh 9vw;position:relative;overflow:hidden}
+.qt .qm{position:absolute;left:2.5vw;top:-4vh;font:800 40vh/1 Georgia,serif;color:#c62828;opacity:.18}
+.qt.qt-ems .qm{color:#1f5fa8}.qt.qt-leadership .qm{color:var(--gold)}
+.qt blockquote{margin:0;font:700 6.4vh/1.18 "Barlow Condensed";letter-spacing:.01em;max-width:70vw;animation:qin .9s ease-out both}
+.qt .qa{margin-top:3.4vh;font:700 3.4vh "Barlow Condensed";color:#c62828;letter-spacing:.04em;animation:qin .9s .25s ease-out both}
+.qt.qt-ems .qa{color:#1f5fa8}.qt.qt-leadership .qa{color:var(--gold)}
+.qt .qa::before{content:"";display:inline-block;width:4vw;height:.5vh;background:currentColor;vertical-align:middle;margin-right:1.2vw}
+.qt .qa span{display:block;margin-left:5.2vw;font:500 2.3vh Barlow;color:var(--mute);letter-spacing:0}
+.qt .ql{position:absolute;right:2.5vw;bottom:2vh;height:16vh;opacity:.25}
+@keyframes qin{from{opacity:0;transform:translateY(2vh)}to{opacity:1;transform:none}}
+/* Board meeting countdown */
+.bod{height:100%;display:grid;grid-template-columns:auto 1fr auto;gap:3vw;align-items:center;padding:1vh 2vw;position:relative;overflow:hidden}
+.bodc{width:34vh;height:34vh;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at 35% 30%,#ff7043,#c62828 60%,#7f1010);color:#fff;box-shadow:0 1.4vh 4vh #c6282855,inset 0 -1vh 2vh #0003;animation:bodp 3s ease-in-out infinite}
+.bodc.tn{background:radial-gradient(circle at 35% 30%,#ffe082,#f2b51a 60%,#a86f00);color:#1a1300}
+.bodc .bn{font:800 16vh/0.85 "Barlow Condensed"}.bodc.tn .bn{font-size:7.5vh;letter-spacing:.04em}
+.bodc .bu{font:700 3vh "Barlow Condensed";letter-spacing:.12em;text-transform:uppercase;margin-top:.6vh}
+@keyframes bodp{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.bodt .bk{font:700 3vh "Barlow Condensed";letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.bodt .bh{font:800 8vh/1 "Barlow Condensed";margin:.8vh 0 2vh}
+.bodt .bw{display:flex;flex-wrap:wrap;gap:1vw;margin-bottom:2vh}
+.bodt .bw span{background:var(--panel);border-radius:1vh;padding:1vh 1.2vw;font:700 3.4vh "Barlow Condensed";box-shadow:0 .3vh 1vh #0002}
+.bodt .bp{font-size:2.7vh;line-height:1.35;color:var(--mute);max-width:52vw}
+.bodl{height:30vh;opacity:.9;filter:drop-shadow(0 .6vh 1.4vh #0005)}
+.bodq{text-align:center;background:#fff;color:#111;border-radius:1.4vh;padding:1.6vh 1.4vw;box-shadow:0 .6vh 2vh #0003}.bodq img,.bodq svg{width:24vh;height:24vh;display:block;margin:0 auto 1vh;image-rendering:pixelated}.bodq div{font:800 2.8vh "Barlow Condensed";letter-spacing:.04em}.bodq small{font:600 1.9vh Barlow;color:#555}
+/* EMS unit rotation */
+.rot{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:2.2vh}
+.rothero{display:grid;grid-template-columns:1fr 1fr;gap:1.6vw}
+.rhb{border-radius:1.6vh;padding:2vh 2vw;display:flex;align-items:center;gap:1.6vw;background:linear-gradient(135deg,#b71c1c,#e53935 60%,#ff7043);color:#fff;box-shadow:0 .6vh 2vh #0005}
+.rhb.sec2{background:linear-gradient(135deg,#263238,#455a64)}
+.rhb .lb{font:700 2.4vh "Barlow Condensed";letter-spacing:.14em;text-transform:uppercase;opacity:.9}
+.rhb .un{font:800 13vh/0.9 "Barlow Condensed";letter-spacing:.02em}
+.rhb .ic{font-size:9vh;line-height:1}
+.rhb .nx{font:600 2.2vh Barlow;opacity:.9;margin-top:.6vh}
+.rotgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4vw}
+.rp{background:var(--panel);border-radius:1.4vh;padding:2vh 1.4vw;display:flex;flex-direction:column;gap:1vh;border-top:1vh solid var(--line);position:relative;opacity:.72}
+.rp.now{opacity:1;border-top-color:var(--gold);box-shadow:0 0 0 .35vh var(--gold),0 .8vh 2.4vh #0006;transform:scale(1.02)}
+.rp .pn{font:700 3vh "Barlow Condensed";letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.rp.now .pn{color:var(--gold)}
+.rp .pd{font:700 4.6vh/1 "Barlow Condensed"}
+.rp .pu{display:flex;gap:1vw;margin-top:auto}
+.rp .pu div{flex:1;border-radius:1vh;padding:1vh .8vw;background:var(--panel2);text-align:center}
+.rp .pu small{display:block;font:600 1.6vh Barlow;color:var(--mute);text-transform:uppercase;letter-spacing:.1em}
+.rp .pu b{font:800 5.4vh/1.05 "Barlow Condensed"}
+.rp .pu .p b{color:#ff6b5e}
+.rp .tag{position:absolute;top:1.4vh;right:1vw;background:var(--gold);color:#1a1300;font:800 1.8vh "Barlow Condensed";letter-spacing:.12em;padding:.3vh .8vw;border-radius:.6vh}
+.rmonth{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:.25vw}
+.rmonth i{height:3.4vh;border-radius:.5vh;display:grid;place-items:center;font:700 1.5vh Barlow;font-style:normal;color:#fff}
+.rmonth i.ra{background:#b71c1c}.rmonth i.rb{background:#2f5f93}.rmonth i.rc{background:#2e7d4a}
+.rmonth i.past{opacity:.35}.rmonth i.today{outline:.35vh solid var(--gold);outline-offset:.2vh;transform:scale(1.12)}
+.rleg{display:flex;gap:1.6vw;justify-content:center;font:600 1.8vh Barlow;color:var(--mute);margin-top:.8vh}
+.rleg span::before{content:"";display:inline-block;width:1.6vh;height:1.6vh;border-radius:.4vh;margin-right:.4vw;vertical-align:-.2vh;background:var(--c)}
+/* Faces of Station 19-1 */
+.train{display:grid;grid-template-columns:1fr 1fr;gap:2vw;height:100%}.trc{background:var(--panel);border-radius:1.4vh;padding:3vh 2.2vw;display:flex;flex-direction:column;gap:2vh;border-top:1vh solid var(--red)}.trc.tb{border-top-color:var(--blue)}
+.trh{font:800 3.6vh/1 "Barlow Condensed";letter-spacing:.06em;text-transform:uppercase}.trh span{display:block;font:500 2vh Barlow;color:var(--mute);letter-spacing:0;text-transform:none;margin-top:.8vh}
+.trcd{align-self:flex-start;font:800 3vh/1 "Barlow Condensed";letter-spacing:.1em;padding:1vh 1.2vw;border-radius:.8vh;background:#455a64;color:#fff}.trcd.hot{background:var(--red);animation:bodp 3s ease-in-out infinite}.trcd.tbw{background:var(--blue)}
+.trtopic{font:800 6.4vh/1.05 "Barlow Condensed"}.trwhen{font:600 2.8vh/1.6 Barlow;color:var(--mute)}.trnone{font:500 2.6vh Barlow;color:var(--mute)}
+.fb{display:grid;grid-template-columns:1.75fr 1fr;gap:1.6vw;height:100%}.fb.solo{grid-template-columns:1fr}
+.fbm{display:flex;flex-direction:column;background:var(--panel);border-radius:1.4vh;overflow:hidden;border-top:.8vh solid #1877f2;min-height:0}
+.fbimg{position:relative;background:#0d1117;overflow:hidden}.fbimg.big{flex:1 1 auto;min-height:0}.fbimg.noimg{display:none}
+.fbimg .bg{position:absolute;inset:-4%;background-size:cover;background-position:center;filter:blur(2.4vh) brightness(.55)}
+.fbimg img{position:relative;display:block;width:100%;height:100%;object-fit:contain}
+.fbmt{flex:0 0 auto;padding:2vh 1.6vw 2.4vh}.fbwhen{font:600 2vh Barlow;color:var(--mute);margin-bottom:.8vh;display:flex;align-items:center;gap:.7vw}
+.fbf{display:inline-grid;place-items:center;width:3vh;height:3vh;border-radius:50%;background:#1877f2;color:#fff;font:800 2.4vh/1 Arial}
+.fbtx{font:500 2.3vh/1.35 Barlow;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5}.fbtx.big{font-size:2.15vh;line-height:1.4;font-weight:500;-webkit-line-clamp:28}.fb.solo .fbtx.big{-webkit-line-clamp:28}
+.fbm:has(.fbimg.big:not(.noimg)){flex-direction:row}.fbm:has(.fbimg.big:not(.noimg)) .fbimg.big{flex:0 0 46%}.fbm:has(.fbimg.big:not(.noimg)) .fbmt{flex:1;min-width:0;overflow:hidden;padding:2.4vh 1.6vw}
+.fbtx .gap{display:block;height:.9vh}
+.fbm:not(:has(.fbimg)){justify-content:safe center}.fbm:not(:has(.fbimg)) .fbmt{padding:3vh 3vw;overflow:hidden}.fbm:not(:has(.fbimg)) .fbtx.big{font-size:2.5vh;-webkit-line-clamp:30}
+.fbs:not(:has(.fbimg)){justify-content:safe center}
+.fbside{display:grid;grid-template-rows:1fr 1fr;gap:1.6vw;min-height:0}
+.fbs{display:flex;flex-direction:column;background:var(--panel);border-radius:1.2vh;overflow:hidden;min-height:0;border-left:.6vh solid #1877f2}
+.fbs .fbimg{flex:1 1 auto;min-height:0}.fbst{flex:0 0 auto;padding:1.2vh 1.1vw 1.4vh}.fbs .fbtx{-webkit-line-clamp:3}.fbs:not(:has(.fbimg)) .fbtx{-webkit-line-clamp:9}
+.bday{display:flex;flex-direction:column;gap:1.6vh;height:100%}
+.bdart{position:relative;flex:0 0 30vh;background:#faf9f5;border-radius:1.2vh;overflow:hidden}.bdart .bg{display:none}.bdart img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:kb 24s ease-in-out infinite alternate}
+.bdband{flex:0 0 auto;background:#b71c1c;color:#fff;border-radius:1vh;padding:1.2vh 1.5vw;text-align:center;font:800 3.8vh/1.1 "Barlow Condensed";letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;border-bottom:.6vh solid var(--gold);box-shadow:0 .4vh 1.2vh #0004}
+.bdwin{flex:1;overflow:hidden;min-height:0}.bdcols{display:grid;gap:1.4vw;align-content:start}.bdc{display:grid;gap:1.2vh;align-content:start}.bdcols.two{grid-template-columns:1fr 1fr}.bdcols.one{max-width:62%;margin:0 auto}
+.bdr{display:grid;grid-template-columns:8.5vh 1fr;gap:1.2vw;align-items:center;background:var(--panel);border-radius:1vh;padding:1.2vh 1.2vw;border-left:.7vh solid var(--red)}
+.bdd{text-align:center;font:700 2.6vh/1.05 "Barlow Condensed";color:var(--mute)}.bdd span{white-space:nowrap}.bdd b{display:block;color:var(--gold);font-size:2vh;letter-spacing:.05em}
+.bdn{font:700 3.2vh/1.1 "Barlow Condensed"}.bdi{font:500 2vh/1.2 Barlow;color:var(--mute);margin-top:.3vh}
+
+.bdr.today{background:linear-gradient(90deg,#8e1b1b,#c62828);color:#fff;border-left-color:var(--gold);padding:2vh 1.2vw;animation:bodp 3s ease-in-out infinite}
+.bdr.today .bdn{font-size:4.4vh}.bdr.today .bdi{font-size:2.4vh;color:#ffe9e9}.bdr.today .bdd span{color:#fff}.bdr.today .bdd b{color:#ffd54f}
+.bdcols.two .bdn{font-size:2.8vh}.bdcols.two .bdi{font-size:1.75vh}.bdcols.two .bdr{padding:1vh 1vw;grid-template-columns:7vh 1fr}.bdcols.two .bdr.today{padding:1.4vh 1vw}.bdcols.two .bdr.today .bdn{font-size:3.4vh}.bdcols.two .bdr.today .bdi{font-size:2vh}
+.faces{position:relative;height:100%;overflow:hidden;background:#000}
+.faces .bg{position:absolute;inset:-5%;background-size:cover;background-position:center;filter:blur(3vh) brightness(.45)}
+.faces img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:kb 24s ease-in-out infinite alternate}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.06) translate(-1%,1%)}}
+/* apparatus */
+.app{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vh 1.4vw;align-content:start}
+.unit{background:var(--panel);border-radius:1.2vh;padding:1.6vh 1.2vw;border-top:1vh solid var(--green);display:grid;gap:.6vh}
+.unit.oos{border-top-color:var(--red)}.unit.lim{border-top-color:var(--amber)}
+.unit .id{font:700 5vh/1 "Barlow Condensed"}.unit .ty{color:var(--mute);font-size:1.9vh}
+.unit .stt{font:700 2.6vh "Barlow Condensed";letter-spacing:.04em;color:#7fd39b}.unit.oos .stt{color:#ff8a80}.unit.lim .stt{color:#ffd27a}
+.unit .nt{font-size:1.9vh;color:#cfd6dd}
+/* announcements */
+.ann{height:100%;display:grid;grid-template-columns:auto 1fr;gap:3vw;align-items:center;padding:2vh 3vw}
+.ann .ic{width:26vh;height:26vh;border-radius:50%;display:grid;place-items:center;font-size:13vh;background:var(--panel)}
+.ann.training .ic{background:#163f73}.ann.birthday .ic{background:#5a2a6e}.ann.notice .ic{background:#6b4d0e}.ann.meeting .ic{background:#1f4d3a}
+.ann .ty{font:700 3vh "Barlow Condensed";letter-spacing:.12em;color:var(--gold);text-transform:uppercase}
+.ann .tt{font:700 9vh/1.02 "Barlow Condensed";margin:.6vh 0 1.4vh}
+.ann .wh{font:600 3.6vh "Barlow Condensed";color:#fff}
+.ann .dt2{font-size:2.8vh;color:#cfd6dd;margin-top:1.2vh;white-space:pre-wrap;max-width:60vw}
+.news{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vw;height:100%}
+.ncol{background:var(--panel);border-radius:1.2vh;padding:1.6vh 1.2vw;display:flex;flex-direction:column;gap:1.4vh;overflow:hidden}
+.nh{font:700 3.2vh "Barlow Condensed";letter-spacing:.08em;text-transform:uppercase;color:var(--gold);border-bottom:.3vh solid var(--line);padding-bottom:.6vh}
+.ni{border-bottom:1px solid var(--line);padding-bottom:1.1vh}.ni:last-child{border-bottom:0}
+.nt2{font:600 2.5vh/1.2 Barlow;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ns{font-size:1.6vh;color:var(--mute);margin-top:.4vh}
+.nsum{font-size:2vh;line-height:1.3;color:var(--ink);opacity:.85;margin-top:.6vh;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.nt2{-webkit-line-clamp:2!important}
+/* ---------- DAY THEME (0600-1800): brighter ---------- */
+body.day{--bg:#e9edf2;--panel:#ffffff;--panel2:#ffffff;--line:#cfd6de;--ink:#0f161d;--mute:#4f5a66;--gold:#c48a00}
+body.day #side{background:#ffffff}
+body.day .av,body.day .b,body.day .chip{background:#e3e8ee;color:#26303a}
+body.day .b.title{background:#1b2026;color:#fff}
+body.day .b.ems{background:#d6e6fb;color:#134a8c}body.day .b.ems.medic{background:#1f5fae;color:#fff}
+body.day .b.fire{background:#fbdcdc;color:#9c1717}
+body.day .chip.ours{background:#f2b51a;color:#1a1300}
+body.day .unit .nt,body.day .ann .dt2{color:#33404d}
+body.day #run .apt,body.day .ann .wh{color:var(--ink)}
+body.day .staffbox.ok{background:#2e7d4a;color:#fff}body.day .staffbox.warn{background:#f2b51a;color:#1a1300}body.day .staffbox.bad{background:#d32f2f;color:#fff}
+body.day .patch-ph{background:#f4f6f8}
+body.day .unit .stt{color:#1f7a41}body.day .unit.oos .stt{color:#c62828}body.day .unit.lim .stt{color:#9a6a00}
+body.day .sec.un{color:#c62828}
+body.day .slidehead{box-shadow:0 1px 0 var(--line)}
+body.day .card{box-shadow:0 1px 3px #0001}
+.sample{display:inline-block;font:700 1.5vh Barlow;background:var(--amber);color:#1a1300;padding:.2vh .6vw;border-radius:.6vh;letter-spacing:.06em;vertical-align:middle}
+.prog{height:.5vh;background:var(--gold);width:0}
+
+/* roster */
+.roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4vh 1.6vw;align-content:start}
+.sec{grid-column:1/-1;font:700 2.4vh "Barlow Condensed";color:var(--mute);letter-spacing:.06em;text-transform:uppercase;margin-top:.6vh;border-bottom:1px solid var(--line);padding-bottom:.4vh}
+.sec.un{color:#ff8a80}
+.card{display:grid;grid-template-columns:6vh minmax(0,1fr);gap:1vw;align-items:center;background:var(--panel);border-radius:1vh;padding:1vh 1vw;border-left:.6vh solid var(--gold)}
+.card.cmd{border-left-color:var(--red)}.card.lt{border-left-color:#4f8fdc}.card.vol{border-left-color:#3fae68}.card.un{border-left-color:#666;opacity:.75}
+.av{width:6vh;height:6vh;border-radius:50%;background:#262c33;display:grid;place-items:center;font:700 2.6vh "Barlow Condensed";color:var(--mute)}
+.nm{font:600 3vh/1.1 "Barlow Condensed";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub2{font-size:1.6vh;color:var(--mute);margin-top:.2vh}
+.bd{display:flex;flex-wrap:wrap;gap:.4vw;margin-top:.5vh}
+.b{font:600 1.5vh Barlow;padding:.15vh .6vw;border-radius:1vh;background:#262c33;color:var(--mute)}
+.b.title{background:#2b323b;color:#fff}.b.ems{background:#1b2a3d;color:#a9c9f2}.b.ems.medic{background:var(--blue);color:#fff}.b.fire{background:#3d1e1e;color:#f4a9a9}
+.empty{color:var(--mute);font-size:2.4vh;padding:4vh;text-align:center}
+
+/* weather slide */
+.wxgrid{display:grid;grid-template-columns:1fr 1.1fr;gap:2vw;height:100%}
+.fc{display:grid;gap:1.2vh;align-content:start}
+.fcp{background:var(--panel);border-radius:1vh;padding:1.2vh 1vw;display:grid;grid-template-columns:auto 1fr;gap:.2vh 1vw}
+.fcp .pn{font:700 2.3vh "Barlow Condensed";grid-column:1/-1}.fcp .pt{font:700 4vh "Barlow Condensed"}.fcp .ps{font-size:1.9vh;color:var(--mute);align-self:center}
+.radar{background:#000;border-radius:1vh;overflow:hidden;display:grid;place-items:center}
+.radar img{width:100%;height:100%;object-fit:contain}
+iframe.fill{border:0;width:100%;height:100%;border-radius:1vh;background:#111}
+
+/* recent calls */
+.calls{display:grid;gap:1.1vh}
+.callrow{display:grid;grid-template-columns:10vw 1fr 1fr auto;gap:1.4vw;align-items:center;background:var(--panel);border-radius:1vh;padding:1.1vh 1.2vw;border-left:.6vh solid #555;font-size:2.1vh}
+.callrow.ems{border-left-color:var(--blue)}.callrow.fire{border-left-color:var(--red)}
+.callrow .t{font:700 2.6vh "Barlow Condensed"}.callrow .n{font-weight:600}.callrow .a{color:var(--mute)}
+.chip{display:inline-block;font:600 1.6vh Barlow;padding:.1vh .5vw;border-radius:.8vh;background:#262c33;color:#cfd6dd;margin:.15vh .15vw}
+.chip.ours{background:var(--gold);color:#1a1300}
+
+/* ---------- run screen ---------- */
+#run{position:fixed;inset:0;z-index:50;display:grid;grid-template-rows:1fr auto;background:var(--bg)}
+#run .runs{display:grid;min-height:0}#run.two .runs{grid-template-columns:1fr 1fr;gap:3px;background:var(--line)}
+#run .panel{display:grid;grid-template-rows:auto 1fr;min-height:0;background:var(--bg)}
+#run.two .mid{grid-template-columns:1fr!important;grid-template-rows:auto minmax(18vh,1fr)}#run.two .maps{grid-template-rows:1fr}#run.two #sv,#run.two .sv2{display:none}
+#run.two .kind{font-size:5.5vh}#run.two .nature{font-size:5vh}#run.two .addr{font-size:5.4vh}
+#run .cd{margin-left:auto;text-align:center;border-radius:1vh;padding:.6vh 1.4vw;background:#0004;transition:background .3s}
+#run .cd b{display:block;font:700 7vh/1 "Barlow Condensed";font-variant-numeric:tabular-nums}#run .cd span{font:600 1.9vh Barlow}
+#run .cd.y{background:#ffd600;color:#111}#run .cd.r{background:#d32f2f;color:#fff}
+#run .pp{background:#3a2a00;border:2px solid var(--gold);border-radius:1vh;padding:1vh 1vw;font-size:2.2vh;white-space:pre-wrap;max-height:16vh;overflow:hidden}
+#run .pp b{color:var(--gold);font:700 1.9vh "Barlow Condensed";letter-spacing:.08em;display:block}
+#run .prior{font:500 2.4vh Barlow}#run .prior small{display:block;color:var(--mute);font-size:1.8vh}
+#run .chip.also{opacity:.85}
+#run.two .prior{display:none}
+#run .rsp .lbl b{color:var(--ink)}#run .rsp .rl{display:flex;flex-wrap:wrap;gap:.6vh .5vw;margin-top:.4vh}
+.rch{display:inline-flex;align-items:center;gap:.4vw;padding:.4vh .7vw;border-radius:.8vh;background:#1f6f3a;color:#fff;font:600 2.3vh Barlow}
+.rch i{font-style:normal;font-size:1.7vh;opacity:.9}.rch em{font-style:normal;font-weight:700;background:#0005;padding:0 .4vw;border-radius:.5vh}.rch.sc{background:#1d4e89}.rch.due em{background:var(--gold);color:#1a1300}
+.actr{display:flex;flex-wrap:wrap;align-items:center;gap:.5vh .5vw;padding:0 .4vw .3vh;font:700 2vh "Barlow Condensed";letter-spacing:.05em;color:var(--mute)}.actr .rch{font-size:2vh}
+#run.avail .avbox{display:grid;place-items:center;text-align:center;padding:4vh 4vw}
+#run.avail .top{background:#2e7d32;color:#fff}
+#run .avu{font:700 18vh/1 "Barlow Condensed"}#run .avt{font:600 6vh/1.1 "Barlow Condensed";margin-top:2vh}#run .avh{font:700 7vh/1.05 "Barlow Condensed";color:var(--gold);margin-top:1vh}
+#run .avs{font:500 2.6vh Barlow;color:var(--mute);margin-top:3vh}
+#activebar{display:grid;gap:.4vh;padding:.6vh 1.4vw 0;background:var(--bg)}
+.act{display:flex;align-items:center;gap:1vw;padding:.8vh 1vw;border-radius:.8vh;color:#fff;font:600 2.3vh Barlow;cursor:pointer;border:0;text-align:left;width:100%}
+.act.ems{background:var(--blue)}.act.fire{background:var(--red)}.act b{font:700 2.6vh "Barlow Condensed";letter-spacing:.05em}
+.act .ad{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.act .st{font-size:2vh;background:#0004;padding:.2vh .6vw;border-radius:.6vh}
+.amb{display:grid;gap:.5vh}.amb h4{margin:0;font:700 1.7vh Barlow;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.amb .u{display:flex;justify-content:space-between;align-items:center;gap:.6vw;padding:.5vh .7vw;border-radius:.7vh;background:var(--panel2);font:600 2.1vh Barlow}
+.amb .u b{font:700 2.6vh "Barlow Condensed"}.amb .u span{font-size:1.7vh;padding:.2vh .5vw;border-radius:.5vh}
+.amb .u.aok span{background:#1f7a41;color:#fff}.amb .u.amb6 span{background:#f2b51a;color:#1a1300}.amb .u.none{background:#7a1d1d;color:#fff;justify-content:center}.amb .u.none b{font-size:2.2vh}.amb .u.busy span{background:#f2b51a;color:#1a1300}
+.wxic{font-size:6vh;line-height:1}
+.cal{display:grid;gap:1.2vh}.cal .ev{display:grid;grid-template-columns:14vw 1fr;gap:1.4vw;align-items:center;background:var(--panel);border-radius:1vh;padding:1.4vh 1.4vw}
+.cal .when{font:700 3vh/1.1 "Barlow Condensed";color:var(--gold)}.cal .when small{display:block;font:500 2vh Barlow;color:var(--mute)}
+.cal .tt{font:700 3.6vh/1.1 "Barlow Condensed"}.cal .lo{font-size:2.1vh;color:var(--mute)}
+body.day #run .pp{background:#fff4d6}body.day .amb .u{background:#eef1f4}
+/* Turnout times slide: EMS blue, Fire red; status shown as a pill / underline so it never clashes with the theme */
+.turn{display:grid;grid-template-columns:1fr 1fr;gap:2vw;height:100%}
+.tcol{border-radius:1.2vh;overflow:hidden;display:flex;flex-direction:column;background:var(--panel);border:.35vh solid var(--tc)}
+.tcol.ems{--tc:var(--blue);--tc2:#0f2747;background:linear-gradient(180deg,#0f2747 0%,var(--panel) 55%)}
+.tcol.fire{--tc:var(--red);--tc2:#4a1212;background:linear-gradient(180deg,#4a1212 0%,var(--panel) 55%)}
+body.day .tcol.ems{background:linear-gradient(180deg,#dce8f7 0%,#fff 55%)}body.day .tcol.fire{background:linear-gradient(180deg,#f8dede 0%,#fff 55%)}
+.th{background:var(--tc);color:#fff;padding:1.3vh 1.6vw;display:flex;align-items:center;gap:1vw;font:800 4.4vh/1 "Barlow Condensed",Barlow,sans-serif;letter-spacing:.08em}
+.th .ic{font-size:4vh}.th span{margin-left:auto;font:600 2.3vh Barlow,sans-serif;letter-spacing:0;opacity:.9}
+.tin{padding:1.8vh 1.6vw;display:flex;flex-direction:column;gap:1.5vh;flex:1}
+.tmain{display:flex;align-items:center;gap:1.4vw}
+.tbig{font:800 12vh/1 Barlow,sans-serif}
+.pill{font:800 2.1vh/1 Barlow,sans-serif;padding:.9vh .9vw;border-radius:99px;letter-spacing:.04em;white-space:nowrap}
+.pill.ok{background:#2e7d4a;color:#fff}.pill.warn{background:#e0a21a;color:#1a1300}.pill.bad{background:#fff;color:#b3261e;box-shadow:inset 0 0 0 .3vh #b3261e}
+.tsub{font-size:2.2vh;opacity:.85}
+.trow{display:grid;grid-template-columns:repeat(3,1fr);gap:1vw}.trow div{font-size:1.9vh;opacity:.85}.trow b{display:block;font-size:4.4vh;opacity:1;padding-bottom:.3vh;border-bottom:.5vh solid transparent;width:max-content}
+.tps{display:grid;grid-template-columns:repeat(4,1fr);gap:.8vw;margin-top:auto}
+.tp{background:rgba(127,127,127,.13);border-radius:1vh;padding:1vh .5vw;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.4vh}
+.tp img{height:7.5vh;width:auto;filter:drop-shadow(0 .2vh .5vh #0006)}.tp .tpl{font:800 3vh/7.5vh "Barlow Condensed"}
+.tpv{font:800 4.4vh/1 Barlow,sans-serif;padding-bottom:.3vh;border-bottom:.5vh solid transparent}.tpn{font-size:1.6vh;opacity:.7}
+.s-ok{border-bottom-color:#2e7d4a!important}.s-warn{border-bottom-color:#e0a21a!important}.s-bad{border-bottom-color:#e0533d!important}
+/* Operations slide */
+.ops{display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:1.2vh 1.2vw;height:100%}
+.ob{background:var(--panel);border-radius:1.2vh;padding:1.3vh 1.1vw;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.ob.towns{grid-row:span 2}
+.ob h5{margin:0 0 .6vh;font:800 2vh/1.1 Barlow,sans-serif;letter-spacing:.05em;text-transform:uppercase;display:flex;justify-content:space-between;gap:.8vw;white-space:nowrap}
+.ob h5 span{font-weight:600;letter-spacing:0;text-transform:none;opacity:.85}
+.e{color:#5aa2ff}.f{color:#ff6b5e}body.day .e{color:var(--blue)}body.day .f{color:var(--red)}
+.otown{width:100%;border-collapse:collapse;font:600 2.4vh Barlow,sans-serif}.otown th{font:700 1.7vh Barlow,sans-serif;text-align:right;padding:.5vh .4vw;border-bottom:.35vh solid var(--line)}.otown th:first-child{text-align:left}
+.otown th.e{border-bottom-color:var(--blue)}.otown th.f{border-bottom-color:var(--red)}
+.otown td{padding:.95vh .4vw;border-bottom:1px solid var(--line);white-space:nowrap}.otown td.e,.otown td.f{font-weight:800;text-align:right}
+.otown tr.home td:first-child{font-weight:800}.otown tr.tot td{border-bottom:0;border-top:.35vh solid var(--line);font-weight:800}
+.ops4{display:grid;grid-template-columns:repeat(4,1fr);gap:.4vw;text-align:center}.op img{height:5.5vh}.op b{font:800 3vh/5.5vh Barlow,sans-serif}.op div{font:800 2.3vh Barlow,sans-serif}
+.hbars{display:flex;align-items:flex-end;gap:.15vw;flex:1;min-height:4vh}.hbars i{flex:1;background:linear-gradient(#e8b33a,#b7861b);border-radius:.3vh .3vh 0 0;min-height:2px}
+.hlab{display:flex;justify-content:space-between;font-size:1.3vh;opacity:.7}
+.big{font:800 5vh/1.05 Barlow,sans-serif}.big small{font-size:1.9vh;font-weight:600;opacity:.8}.sm{font-size:1.75vh;opacity:.85;margin-top:.3vh;line-height:1.3}
+.cx{display:grid;grid-template-columns:auto 1fr 1fr;gap:.6vh 1vw;font:800 3.6vh/1 Barlow,sans-serif;align-items:baseline}.cx .lb{font-size:1.6vh;font-weight:600;opacity:.75}
+/* Phones: Turnout and Operations stack into one column with fixed px sizes (Fred 2026-11-27) */
+@media (max-width:820px),(orientation:portrait){
+  .turn{grid-template-columns:1fr;gap:12px;height:auto}
+  .tcol{border-width:2px;border-radius:10px}
+  .th{font-size:22px;padding:8px 12px;gap:8px}.th .ic{font-size:20px}.th span{font-size:13px}
+  .tin{padding:10px 12px;gap:8px}
+  .tmain{flex-wrap:wrap;gap:8px}.tbig{font-size:52px}
+  .pill{font-size:12px;padding:5px 9px}
+  .tsub{font-size:13px}
+  .trow{gap:8px}.trow div{font-size:11px;line-height:1.25}.trow b{font-size:22px;border-bottom-width:3px}
+  .tps{gap:6px;margin-top:4px}.tp{padding:6px 2px;border-radius:8px}.tp img{height:38px}.tp .tpl{font-size:16px;line-height:38px}
+  .tpv{font-size:18px;border-bottom-width:3px}.tpn{font-size:10px}
+  .ops{grid-template-columns:1fr;grid-template-rows:none;gap:10px;height:auto}
+  .ob{padding:10px 12px;border-radius:10px}.ob.towns{grid-row:auto}
+  .ob h5{font-size:13px;white-space:normal;flex-wrap:wrap;gap:4px 8px;margin-bottom:6px}
+  .otown{font-size:15px}.otown th{font-size:11px;padding:4px}.otown td{padding:6px 4px}
+  .ops4{gap:6px}.op img{height:40px}.op b{font-size:18px;line-height:40px}.op div{font-size:15px}
+  .hbars{height:70px;flex:none}.hlab{font-size:10px}
+  .big{font-size:34px}.big small{font-size:13px}.sm{font-size:13px}
+  .cx{font-size:24px;gap:6px 14px}.cx .lb{font-size:11px}
+}
+/* No ambulance logged on: the whole box turns red and pulses (Fred 2026-11-26), day and night */
+.amb.alarm{background:#c62828;border-radius:1vh;padding:.8vh .7vw;animation:ambpulse 2s ease-in-out infinite}
+.amb.alarm h4{color:#fff}.amb.alarm .u.none,body.day .amb.alarm .u.none{background:transparent;color:#fff;padding:.4vh 0}
+.amb.alarm .u.none b{font-size:3vh;line-height:1.1;text-align:center}
+@keyframes ambpulse{0%,100%{box-shadow:0 0 0 0 #ff525299}50%{box-shadow:0 0 0 .8vh #ff525200}}
+.amb.stale .u.none,body.day .amb.stale .u.none{background:#f2b51a;color:#1a1300}
+#run .top{display:flex;align-items:center;gap:2vw;padding:2vh 2.5vw;color:#fff}
+.panel.ems .top{background:var(--blue)}.panel.fire .top{background:var(--red)}
+#run .kind{font:700 8vh/1 "Barlow Condensed";letter-spacing:.04em}
+#run .pri{font:700 4vh "Barlow Condensed";background:#0004;padding:.4vh 1.2vw;border-radius:1vh}
+#run .elapsed{margin-left:auto;text-align:right;font:600 2.2vh Barlow}
+#run .elapsed b{display:block;font:700 6vh/1 "Barlow Condensed";font-variant-numeric:tabular-nums}
+#run .mid{display:grid;grid-template-columns:1.05fr 1fr;gap:2vw;padding:2.5vh 2.5vw;min-height:0}
+#run .info{display:flex;flex-direction:column;gap:1.8vh;min-height:0}
+#run .nature{font:700 7vh/1.02 "Barlow Condensed"}
+#run .place{font:600 3.4vh/1.1 "Barlow Condensed";color:var(--gold)}
+#run .addr{font:700 7.5vh/1 "Barlow Condensed"}
+#run .apt{font:600 3.4vh "Barlow Condensed";color:#fff}
+#run .lbl{font:600 1.7vh Barlow;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+#run .val{font:500 3vh/1.2 Barlow}
+#run .units .chip{font-size:2.8vh;padding:.4vh .9vw;border-radius:1vh}
+#run .notes{background:var(--panel);border-radius:1vh;padding:1.2vh 1vw;font-size:2.2vh;white-space:pre-wrap;max-height:18vh;overflow:hidden}
+#run .maps{display:grid;grid-template-rows:1fr 1fr;gap:1.4vh;min-height:0}
+#run .map{position:relative;border-radius:1.2vh;overflow:hidden;background:#111;min-height:0}
+#run .map .tag{position:absolute;left:1vh;top:1vh;z-index:2;background:#000b;color:#fff;font:700 1.8vh "Barlow Condensed";letter-spacing:.06em;padding:.3vh .7vw;border-radius:.6vh;pointer-events:none}
+#run .map iframe{position:absolute;inset:0}
+#run .bar{height:1vh;background:#fff3}
+#run .bar i{display:block;height:100%;background:#fff;width:100%;transition:width 1s linear}
+@media(prefers-reduced-motion:no-preference){#run.flash .panel.new .top,#run.flash>.runs>.panel:only-child .top{animation:fl 1s 6}@keyframes fl{50%{filter:brightness(1.6)}}}
+
+/* ---------- overlays ---------- */
+.overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#000c}
+.box{max-height:94vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:1.2vh;padding:3vh 2.4vw;width:min(560px,92vw);display:grid;gap:1.4vh;font-size:16px}
+.box h2{margin:0;font:700 30px "Barlow Condensed"}
+.box p{margin:0;color:var(--mute)}
+.box input,.box select{font:16px Barlow;min-height:42px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.box input::placeholder{color:var(--mute);opacity:.8}
+.box select option{background:var(--panel);color:var(--ink)}
+body.day .box input,body.day .box select{background:#fff;border-color:#9aa6b2}
+.box label{display:grid;gap:4px;color:var(--mute);font-size:14px}
+.box .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{font:600 16px Barlow;min-height:42px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.btn.go{background:var(--red);border-color:var(--red);color:#fff}.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.err{color:#ff8a80;font-size:14px;min-height:1em;margin:0}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.checks label{display:flex;gap:8px;align-items:center;color:var(--ink)}
+.checks input{width:auto;min-height:auto}
+#demoTag{position:fixed;left:50%;top:0;transform:translateX(-50%);background:var(--amber);color:#1a1300;font:700 14px Barlow;padding:3px 12px;border-radius:0 0 8px 8px;z-index:70}
+#stale{position:fixed;left:23vw;bottom:1.4vh;z-index:40;background:var(--red2);color:#fff;font:600 1.6vh Barlow;padding:.5vh .8vw;border-radius:.6vh}
+/* ---------- PHONE / PORTRAIT ---------- */
+@media (max-width:820px),(orientation:portrait){
+  .train{grid-template-columns:1fr;height:auto}.trtopic{font-size:28px}
+  .fb{grid-template-columns:1fr;height:auto}.fbimg.big{height:40vh;flex:none}.fbs .fbimg{height:28vh;flex:none}.fbtx.big{font-size:18px}.fbtx{font-size:15px}
+  .bday{height:auto}.bdart{flex-basis:26vh}.bdband{font-size:20px;white-space:normal}.bdcols.one{max-width:none}.bdwin{overflow:visible}.bdcols.two{grid-template-columns:1fr}
+  html,body{overflow:auto}
+  #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:100dvh}
+  #side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line)}
+  .brand .logo{height:44px}
+  .plt{font-size:20px;padding:0;border:0;text-align:left;display:flex;align-items:center;gap:8px}
+  .plt small{display:none}
+  .patches{margin:0}.patch{height:52px}.patch-ph{width:40px;height:40px;border-width:2px;font-size:0}.patch-ph b{font-size:16px}
+  .staffbox{padding:5px 10px;border-radius:8px}.staffbox .big{font-size:15px;line-height:1.15}.staffbox .lbl{display:none}
+  .wx{gap:0}.wxdays{display:none}.wxnow{gap:6px}.wxnow .t{font-size:26px}.wxnow .c{font-size:11px}
+  .clock{margin:0 0 0 auto;text-align:right}.clock .tm{font-size:26px}.clock .dt{display:none}
+  #alertbar{padding:6px 8px;gap:4px}.wxa{font-size:12px;padding:6px 8px;gap:6px;border-width:2px}.wxa b{font-size:14px;white-space:normal}
+  .slidehead{padding:8px 12px;gap:8px;flex-wrap:wrap}.slidehead h1{font-size:24px}.slidehead .sub{font-size:12px}.slidehead .dots{display:none}
+  .prog{height:3px}
+  .body{padding:10px 12px;overflow:auto;-webkit-overflow-scrolling:touch}
+  .roster{grid-template-columns:1fr!important;zoom:1!important;gap:8px}
+  .sec{font-size:14px;margin-top:4px}
+  .card{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:8px;border-left-width:4px}
+  .av{width:40px;height:40px;font-size:16px}.nm{font-size:19px}.sub2{font-size:12px}
+  .bd{gap:4px;margin-top:3px}.b{font-size:11px;padding:1px 7px;border-radius:8px}
+  .app{grid-template-columns:1fr 1fr;gap:8px}.unit{padding:10px;border-top-width:6px;border-radius:8px;gap:3px}
+  .unit .id{font-size:26px}.unit .ty{font-size:12px}.unit .stt{font-size:15px}.unit .nt{font-size:12px}
+  .ann{grid-template-columns:1fr;text-align:center;gap:12px;padding:16px 8px;height:auto}
+  .ann .ic{width:96px;height:96px;font-size:48px;margin:0 auto}.ann .ty{font-size:14px}.ann .tt{font-size:30px;margin:4px 0 8px}
+  .ann .wh{font-size:18px}.ann .dt2{font-size:15px;max-width:none}
+  .calls{gap:8px}.callrow{grid-template-columns:1fr;gap:4px;font-size:14px;padding:10px;border-left-width:4px}.callrow .t{font-size:18px}
+  .chip{font-size:12px;padding:1px 6px}
+  .wxgrid{grid-template-columns:1fr;height:auto;gap:10px}.fcp{padding:8px 10px}.fcp .pn{font-size:16px}.fcp .pt{font-size:26px}.fcp .ps{font-size:13px}
+  .radar{height:280px}
+  .news{grid-template-columns:1fr;height:auto;gap:10px}.ncol{padding:10px;gap:8px}.nh{font-size:18px}.nt2{font-size:15px}.nsum{font-size:13px}.ns{font-size:11px}
+  .body.flush{min-height:60dvh}
+  /* run screen */
+  #run{overflow:auto;grid-template-rows:auto auto}#run.two .runs{grid-template-columns:1fr}#run .panel{grid-template-rows:auto auto}
+  #run .cd b{font-size:28px}#run .avu{font-size:70px}#run .avt{font-size:26px}#run .avh{font-size:30px}
+  .act{font-size:13px}.act b{font-size:15px}.amb .u{font-size:12px}.amb .u b{font-size:15px}.wxic{font-size:26px}
+  .cal .ev{grid-template-columns:90px 1fr}.cal .when{font-size:15px}.cal .tt{font-size:17px}
+  #run .top{padding:10px 12px;gap:10px;flex-wrap:wrap}#run .kind{font-size:30px}#run .pri{font-size:18px;padding:2px 8px}
+  #run .elapsed{font-size:11px}#run .elapsed b{font-size:28px}
+  #run .mid{grid-template-columns:1fr!important;padding:12px;gap:12px}
+  #run .info{gap:10px}#run .nature{font-size:30px}#run .place{font-size:18px}#run .addr{font-size:30px}#run .apt{font-size:18px}
+  #run .lbl{font-size:11px}#run .val{font-size:16px}#run .units .chip{font-size:16px;padding:2px 8px}#run .notes{font-size:14px;max-height:none}
+  #run .maps{grid-template-rows:260px 260px}
+  #stale{left:10px;bottom:10px;font-size:12px}
+  .box{font-size:16px;padding:18px 16px;width:94vw}
+  .checks{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="demoTag" class="hide">DEMO DATA</div>
+
+<div id="app" class="hide">
+  <aside id="side">
+    <div class="brand"><img class="logo" src="logo.png?v=2" alt="Fetters Mill Fire Rescue"></div>
+    <div class="plt" id="plt">&nbsp;</div>
+    <div class="staffbox" id="staffbox"><div class="big" id="staffBig">-</div><div class="lbl" id="staffLbl"></div></div>
+    <div class="wx" id="wxSide"></div>
+    <div class="amb hide" id="ambSide"></div>
+    <div class="clock"><div class="tm" id="tm">--:--</div><div class="dt" id="dt"></div></div>
+  </aside>
+  <main id="main">
+    <div id="activebar" class="hide"></div>
+    <div id="alertbar" class="hide"></div>
+    <div id="slides"></div>
+  </main>
+</div>
+
+<div id="run" class="hide"></div>
+<div id="stale" class="hide"></div>
+
+<!-- sign in -->
+<div class="overlay hide" id="login"><form class="box" id="lf" novalidate>
+  <h2>Station display sign-in</h2>
+  <p>Sign in once with an authorized email. This screen stays signed in.</p>
+  <label>Email<input type="email" id="lEmail" autocomplete="email"></label>
+  <div class="acts" id="sendActs"><a class="btn" href="?demo=1" style="display:grid;place-items:center;text-decoration:none">Try demo</a><button class="btn go" id="lSend">Email me a code</button></div>
+  <label class="hide" id="codeWrap">6-digit code<input id="lCode" inputmode="numeric" maxlength="10"></label>
+  <div class="acts hide" id="codeActs"><button type="button" class="btn" id="lBack">Back</button><button type="button" class="btn go" id="lVerify">Sign in</button></div>
+  <p class="err" id="lErr"></p>
+</form></div>
+
+<!-- enable sound -->
+<div class="overlay hide" id="soundGate"><div class="box">
+  <h2>Click to start</h2>
+  <p>Browsers block sound until someone clicks once. Station boxes will be set to skip this step.</p>
+  <div class="acts"><button class="btn go" id="soundGo">Start display</button></div>
+</div></div>
+
+<!-- screen ID (first time only) and info (press S). All settings live in admin > Screens. -->
+<div class="overlay hide" id="pick"><form class="box" id="pf" novalidate>
+  <h2>Which screen is this?</h2>
+  <p>Pick this TV, or type a short new name (for example bay or dayroom). Everything else is set in admin, Screens tab.</p>
+  <label>Screen<input id="pId" list="pList" placeholder="bay" autocomplete="off"></label><datalist id="pList"></datalist>
+  <p class="err" id="pErr"></p>
+  <div class="acts"><button type="submit" class="btn go">Save</button></div>
+</form></div>
+<div class="overlay hide" id="info"><div class="box">
+  <h2 id="iName">Screen</h2>
+  <p id="iTxt"></p>
+  <div class="acts"><button type="button" class="btn" id="iOut">Sign out</button><button type="button" class="btn" id="iChange">Change screen</button><button type="button" class="btn go" id="iClose">Close</button></div>
+</div></div>
+<div class="overlay hide" id="ident" style="pointer-events:none"><div class="box" style="text-align:center"><h2 id="idName" style="font-size:6vw;margin:0"></h2><p id="idId" style="font-size:2vw"></p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+// ================= config =================
+const SUPABASE_URL='https://svdbmigojyttlqftuvxb.supabase.co';
+const SUPABASE_KEY='sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5';
+const LAT=40.1365,LON=-75.0638;               // Bryn Athyn
+const RADAR='https://radar.weather.gov/ridge/standard/KDIX_loop.gif';
+const TOWNS={BRYA:'Bryn Athyn',LMOR:'Lower Moreland Township',UMOR:'Upper Moreland Township',ABGN:'Abington Township',CHEL:'Cheltenham Township',UDUB:'Upper Dublin Township',HATB:'Hatboro',SHAM:'Upper Southampton Township',PHIL:'Philadelphia'};
+const DEMO=new URLSearchParams(location.search).has('demo');
+const HOLD=new URLSearchParams(location.search).has('hold'); // presentation mode: slides stay until clicked
+const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
+const VERSION='2026-12-03b';
+const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
+const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
+// Samples shown until apparatus/announcements are entered in admin
+const SAMPLE_APP=[
+  {unit:'E19-1',type:'Engine',status:'In Service'},{unit:'SD19-1',type:'Squad',status:'In Service'},{unit:'SS19-1',type:'Support',status:'Out of Service',note:'Sample: body damage repair',ret:'Dec 2'},
+  {unit:'U19-1',type:'Utility',status:'In Service'},{unit:'319-2',type:'Ambulance (ALS)',status:'In Service'},{unit:'319-3',type:'Ambulance (BLS)',status:'Limited',note:'Sample: stretcher service due',ret:'Today 1800'}];
+const SAMPLE_ANN=[
+  {type:'Training',title:'Monday Night Drill: Vehicle Extrication',when:'Monday 1900 · Station 19-1',details:'Sample: bring full PPE. Hands-on with new spreaders and cutters.'},
+  {type:'Birthday',title:'Happy Birthday!',when:'This week',details:'Sample: names would come from the Google Sheet.'},
+  {type:'Notice',title:'Monthly Company Meeting',when:'Second Tuesday · 1930',details:'Sample: all members encouraged to attend.'}];
+const H=36e5,EMS=['EMT','AEMT','Paramedic','MD'],FIRE=['FF','INT','EXT','AO','Fire Police'];
+
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const D=s=>new Date(s);
+const hm=d=>d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+const fmt=d=>hm(d)+' '+d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const ini=n=>String(n).split(' ').filter(Boolean).map(p=>p[0]).join('').slice(0,2);
+const last=n=>String(n).trim().split(' ').filter(p=>!/^(jr\.?|sr\.?|ii|iii|md)$/i.test(p)).pop()||n;
+const title=s=>String(s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+
+// settings: admin defaults (settings.display_defaults) + this screen's changes (screens.settings). Only the screen ID is local.
+let cfg=structuredClone(DEF);
+try{const s=JSON.parse(localStorage.getItem('bafcDisplay')||'null');if(s)cfg={...cfg,...s,slides:{...DEF.slides,...(s.slides||{})}}}catch(e){}
+if(cfg.run===120)cfg.run=90; // 2026-11-25: run screen is a 1:30 countdown
+{const q=new URLSearchParams(location.search).get('screen');if(q)cfg.screen=q.toLowerCase()}
+const saveCfg=()=>{try{localStorage.setItem('bafcDisplay',JSON.stringify(cfg))}catch(e){}};
+const CFG_KEYS=['run','vol','theme','tzoom','tarea','station','deckUrl','appCsv','annCsv'];
+let own=null,scrName='';
+function resolveCfg(){const d=(settings&&settings.display_defaults)||{},o=own||{},n={...DEF,screen:cfg.screen};
+  for(const k of CFG_KEYS){if(d[k]!=null&&d[k]!=='')n[k]=d[k];if(o[k]!=null&&o[k]!=='')n[k]=o[k]}
+  n.run=Math.max(15,+n.run||90);n.vol=Math.min(1,Math.max(0,+n.vol));n.tzoom=Math.min(17,Math.max(10,+n.tzoom||15));n.tarea=Math.min(4,Math.max(1,+n.tarea||1));
+  n.name=scrName||cfg.name||DEF.name;n.slides={...DEF.slides};(o.hide||[]).forEach(k=>n.slides[k]=false);
+  if(own===null&&!DEMO)n.slides=cfg.slides; // until first check-in, keep last known
+  const changed=JSON.stringify(n)!==JSON.stringify(cfg);cfg=n;saveCfg();
+  if(changed&&booted){applyTheme();if($('#run').classList.contains('hide'))loadSheets().then(()=>showSlide(HOLD?idx:0))}
+  return changed}
+
+const sb=DEMO?null:window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+let resps=[];let me=null,members=[],settings={},eso=[],unav=[],vols=[],overrides=[],calls=[],canCalls=false,canManage=false,lastLoad=null;
+let fbPosts=[],bdays=[],ambs=[],clears=[],preplans=[],events=[],dbAnn=[],dbApp=[],tagColors={};
+
+// ================= sign in =================
+let pendingEmail='';
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();
+  const email=$('#lEmail').value.trim().toLowerCase();$('#lErr').textContent='';
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$('#lErr').textContent='Enter a valid email.';return}
+  const {error}=await sb.auth.signInWithOtp({email});
+  if(error){$('#lErr').textContent='Could not send: '+error.message;return}
+  pendingEmail=email;$('#sendActs').classList.add('hide');$('#codeWrap').classList.remove('hide');$('#codeActs').classList.remove('hide');$('#lCode').focus();
+});
+$('#lBack').onclick=()=>{$('#sendActs').classList.remove('hide');$('#codeWrap').classList.add('hide');$('#codeActs').classList.add('hide')};
+$('#lVerify').onclick=async()=>{const token=$('#lCode').value.replace(/\D/g,'');
+  const {error}=await sb.auth.verifyOtp({email:pendingEmail,token,type:'email'});if(error)$('#lErr').textContent='That code did not work.'};
+
+let started=false;
+async function start(session){
+  if(!session){$('#login').classList.remove('hide');$('#app').classList.add('hide');return}
+  $('#login').classList.add('hide');
+  const [{data},{data:myId},{data:cv},{data:cm}]=await Promise.all([sb.from('members').select(MEMBER_COLS).eq('active',true),sb.rpc('my_member_id'),sb.rpc('can_view_calls'),sb.rpc('can_manage_screens')]);
+  members=data||[];me=members.find(m=>m.id===myId);canCalls=!!cv;canManage=!!cm;
+  if(!me){$('#login').classList.remove('hide');$('#lErr').textContent=session.user.email+' is not on the member list.';return}
+  if(!cfg.screen){askScreen();return}
+  boot();
+}
+
+// ================= data =================
+async function load(){
+  if(DEMO){lastLoad=new Date();renderAll();return}
+  const now=new Date(),from=new Date(+now-24*H).toISOString(),to=new Date(+now+48*H).toISOString();
+  const q=[sb.from('settings').select('key,value'),sb.from('eso_shifts').select('*').lt('start_at',to).gt('end_at',from),
+    sb.from('unavailability').select('*').is('cancelled_at',null).gt('end_at',now.toISOString()),
+    sb.from('volunteer_shifts').select('*').is('cancelled_at',null).gt('end_at',now.toISOString()),
+    sb.from('roster_overrides').select('*').is('restored_at',null),sb.from('members').select(MEMBER_COLS).eq('active',true)];
+  q.push(sb.from('announcements').select('*').order('pinned',{ascending:false}).order('starts_at',{ascending:false}),sb.from('apparatus').select('*').order('sort').order('unit'),sb.from('reminder_rules').select('tag,color'));
+  q.push(sb.from('unit_status').select('*').order('unit'),sb.from('events').select('*').or(`ends_at.gte.${now.toISOString()},starts_at.gte.${new Date(+now-12*H).toISOString()}`).lte('starts_at',new Date(+now+21*24*H).toISOString()).order('starts_at').limit(30));
+  if(canCalls) q.push(sb.from('calls').select('incident,kind,code,nature,priority,place,address,apt,cross_streets,map_page,mun,units,ems_units,fire_units,run_screen,additional_info,prior_events,first_dispatch_email,last_dispatch_email,closed_at').gt('updated_at',from).order('last_dispatch_email',{ascending:false,nullsFirst:false}).limit(40),
+    sb.from('unit_clears').select('*').gt('created_at',from).order('created_at',{ascending:false}).limit(20),sb.from('preplans').select('address,mun,place,notes'),
+    sb.from('responses').select('incident,member_id,mode,eta_at,responded_at').gt('responded_at',from).order('responded_at'));
+  const [s,e,u,v,o,m,an,ap,rr,us,ev,c,uc,pp,rs]=await Promise.all(q);
+  if(e.error){showStale('Data error: '+e.error.message);return}
+  settings=Object.fromEntries((s.data||[]).map(r=>[r.key,r.value]));resolveCfg();
+  eso=e.data||[];unav=u.data||[];vols=v.data||[];overrides=o.data||[];if(m.data)members=m.data;
+  if(!an.error){const n=Date.now();dbAnn=(an.data||[]).filter(a=>D(a.starts_at)<=n&&(!a.ends_at||D(a.ends_at)>n))}
+  if(!ap.error)dbApp=ap.data||[];if(!rr.error)tagColors=Object.fromEntries((rr.data||[]).map(r=>[r.tag,r.color]));
+  ambs=us.data||[];events=ev.data||[];if(pp&&pp.data)preplans=pp.data;
+  if(c&&c.data){calls=c.data;checkNewCalls()}
+  if(uc&&uc.data){clears=uc.data;checkClears()}
+  if(rs&&rs.data){resps=rs.data;renderResp()}
+  lastLoad=new Date();showStale('');renderAll();renderActive();renderAmb();renderAlertBar();
+}
+// Fred 11/28: every stat on the display is rolling year to date (Jan 1 to now)
+const ytdFrom=()=>new Date(new Date().getFullYear(),0,1).toISOString();
+// ================= turnout times (dispatch to en route), year to date =================
+let turnout=null;
+async function loadTurnout(){if(DEMO){turnout=demoTurnout();return}const {data,error}=await sb.rpc('turnout_stats',{p_from:ytdFrom()});if(!error)turnout=data}
+function demoTurnout(){const R=[],add=(kind,grp,k,a,n,p)=>R.push({kind,grp,k,avg_s:a,n,pct_target:p,excluded:1});
+  add('ems','all','all',58,212,64);add('ems','first','all',52,180,71);add('ems','period','day',49,120,78);add('ems','period','night',69,92,45);
+  [['A',55],['B',61],['C',57],['D',60]].forEach(([k,a])=>add('ems','platoon',k,a,53,60));
+  add('fire','all','all',84,96,52);add('fire','first','all',77,61,58);add('fire','period','day',71,52,66);add('fire','period','night',99,44,35);
+  [['A',80],['B',88],['C',83],['D',85]].forEach(([k,a])=>add('fire','platoon',k,a,24,50));
+  return {from:new Date(Date.UTC(2026,9,1,4)).toISOString(),targets:{ems:60,fire:80},rows:R}}
+function turnoutHtml(){
+  const T=turnout;if(!T||!(T.rows||[]).length)return '<div class="empty">No turnout times yet this year.</div>';
+  const get=(kind,grp,k)=>(T.rows||[]).find(r=>r.kind===kind&&r.grp===grp&&r.k===k);
+  const ms=s=>s==null?'--':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const st=(s,t)=>s==null?'':s<=t?'ok':s<=t+20?'warn':'bad';
+  const pillTxt={ok:'ON TARGET',warn:'NEAR TARGET',bad:'OVER TARGET'};
+  const col=(kind,label,icon)=>{const t=(T.targets||{})[kind]||(kind==='ems'?60:80),a=get(kind,'all','all'),f=get(kind,'first','all'),d=get(kind,'period','day'),n=get(kind,'period','night');
+    const sa=st(a&&a.avg_s,t),sm=(r)=>{const x=st(r&&r.avg_s,t);return x?'s-'+x:''};
+    const pl=['A','B','C','D'].map(p=>{const r=get(kind,'platoon',p);
+      return `<div class="tp"><img src="patches/${p}.png" alt="${p} Platoon" onerror="this.outerHTML='<div class=&quot;tpl&quot;>${p}</div>'"><div class="tpv ${sm(r)}">${ms(r&&r.avg_s)}</div><div class="tpn">${r?r.n+' runs':'none'}</div></div>`}).join('');
+    return `<div class="tcol ${kind}"><div class="th"><span class="ic">${icon}</span>${label}<span>Target ${ms(t)}</span></div><div class="tin">
+      <div class="tmain"><div class="tbig">${ms(a&&a.avg_s)}</div>${sa?`<div class="pill ${sa}">${pillTxt[sa]}</div>`:''}</div>
+      <div class="tsub">average · ${a?a.n:0} responses · ${a&&a.pct_target!=null?a.pct_target+'% within target':''}</div>
+      <div class="trow"><div><b class="${sm(f)}">${ms(f&&f.avg_s)}</b>first unit out</div><div><b class="${sm(d)}">${ms(d&&d.avg_s)}</b>day 0600-1800</div><div><b class="${sm(n)}">${ms(n&&n.avg_s)}</b>night 1800-0600</div></div>
+      <div class="tps">${pl}</div></div></div>`};
+  return `<div class="turn">${col('ems','EMS','🚑')}${col('fire','FIRE','🚒')}</div>`;
+}
+// ================= operations (year to date): towns, response, volume, both ambulances out, transports, cancels, mutual aid =================
+let ops=null;
+// Fred 12/1: birthdays this month, from the BAFC Birthdays calendar (month and day only, no years)
+async function loadFb(){if(DEMO){fbPosts=demoFb();return}const {data,error}=await sb.rpc('facebook_recent');if(!error)fbPosts=data||[]}
+async function loadBdays(){if(DEMO){bdays=demoBdays();return}const {data,error}=await sb.rpc('birthdays_month');if(!error)bdays=data||[]}
+async function loadOps(){if(DEMO){ops=demoOps();return}const {data,error}=await sb.rpc('ops_stats',{p_from:ytdFrom()});if(!error)ops=data}
+function demoOps(){return {from:new Date(Date.UTC(2026,9,1,4)).toISOString(),calls:{EMS:412,FIRE:96},home_muns:['27','25'],
+  mun_names:{"27":"Bryn Athyn","25":"Lower Moreland","35":"Upper Moreland","29":"Abington","37":"Hatboro","26":"Cheltenham"},
+  towns:[{mun_code:'25',kind:'EMS',calls:221,resp_s:412},{mun_code:'27',kind:'EMS',calls:64,resp_s:318},{mun_code:'35',kind:'EMS',calls:58,resp_s:545},{mun_code:'29',kind:'EMS',calls:49,resp_s:590},{mun_code:'37',kind:'EMS',calls:12,resp_s:640},{mun_code:'26',kind:'EMS',calls:16,resp_s:700},{mun_code:'31',kind:'EMS',calls:5,resp_s:660},
+         {mun_code:'25',kind:'FIRE',calls:52,resp_s:375},{mun_code:'27',kind:'FIRE',calls:29,resp_s:290},{mun_code:'35',kind:'FIRE',calls:9,resp_s:510},{mun_code:'29',kind:'FIRE',calls:6,resp_s:560}],
+  platoons:[['A',101,22],['B',96,25],['C',108,24],['D',107,25]].flatMap(([p,e,f])=>[{platoon:p,kind:'EMS',calls:e},{platoon:p,kind:'FIRE',calls:f}]),
+  hours:[...Array(24)].map((_,h)=>({h,calls:Math.round(6+14*Math.max(0,Math.sin((h-6)/24*Math.PI*1.6)))})),
+  days:[1,2,3,4,5,6,7].map(d=>({d,calls:[70,74,69,77,81,70,67][d-1]})),
+  both_committed:{times:75,went:69,cancelled:6,same_call:18,amb_dispatches:476,minutes:1370,longest_min:62},ems:{ems_calls:412,transports:268,committed_s:3480,turnaround_s:1320},
+  hospitals:[{hosp:'AMH',n:171,turnaround_s:1380},{hosp:'HRH',n:88,turnaround_s:1210},{hosp:'EINM',n:9,turnaround_s:1500}],
+  cancels:{ems:{disregarded:9,cancelled:41},fire:{disregarded:2,cancelled:36}},mutual_aid:{calls:7,by_agency:{"381":4,"384":2,"382":1}}}}
+function opsHtml(){
+  const O=ops;if(!O)return '<div class="empty">No call data yet this year.</div>';
+  const ms=s=>s==null?'--':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const hm2=m=>m>=60?Math.floor(m/60)+' hr '+(m%60)+' min':m+' min',dur=s=>s==null?'--':s<600?ms(s):Math.round(s/60)+' min';
+  const N=O.mun_names||{},HOSP=settings.hospital_codes||{AMH:'Abington',HRH:'Holy Redeemer'};
+  // towns: named ones in order, everything else rolled into Other (call-weighted response)
+  const named=Object.keys(N).filter(c=>(O.towns||[]).some(t=>t.mun_code===c));
+  const MAIN=['27','25','35','29','37','26'];   // Cheltenham (26) added, Fred 2026-11-26
+  const order=MAIN.filter(c=>named.includes(c)).concat(named.filter(c=>!MAIN.includes(c)));
+  const show=order.slice(0,6),cell=(codes,kind)=>{const L=(O.towns||[]).filter(t=>codes.includes(t.mun_code)&&t.kind===kind),n=L.reduce((a,t)=>a+t.calls,0);
+    const w=L.filter(t=>t.resp_s!=null),r=w.length?Math.round(w.reduce((a,t)=>a+t.resp_s*t.calls,0)/w.reduce((a,t)=>a+t.calls,0)):null;return [n,r]};
+  const allc=[...new Set((O.towns||[]).map(t=>t.mun_code))],others=allc.filter(c=>!show.includes(c));
+  const trow=(label,codes,home)=>{const [en,er]=cell(codes,'EMS'),[fn,fr]=cell(codes,'FIRE');
+    return `<tr${home?' class="home"':''}><td>${esc(label)}</td><td class="e">${en||'-'}</td><td class="e">${en?ms(er):''}</td><td class="f">${fn||'-'}</td><td class="f">${fn?ms(fr):''}</td></tr>`};
+  const towns=`<table class="otown"><thead><tr><th>Town</th><th class="e">EMS</th><th class="e">resp.</th><th class="f">Fire</th><th class="f">resp.</th></tr></thead><tbody>
+    ${show.map(c=>trow(N[c]||c,[c],(O.home_muns||[]).includes(c))).join('')}${others.length?trow('Other',others):''}
+    <tr class="tot"><td>Total · avg</td><td class="e">${O.calls.EMS}</td><td class="e">${ms(cell(allc,'EMS')[1])}</td><td class="f">${O.calls.FIRE}</td><td class="f">${ms(cell(allc,'FIRE')[1])}</td></tr></tbody></table>`;
+  const P=p=>{const g=k=>((O.platoons||[]).find(x=>x.platoon===p&&x.kind===k)||{}).calls||0;
+    return `<div class="op"><img src="patches/${p}.png" alt="${p}" onerror="this.outerHTML='<b>${p}</b>'"><div><span class="e">${g('EMS')}</span> <span class="f">${g('FIRE')}</span></div></div>`};
+  const H=O.hours||[],mx=Math.max(1,...H.map(h=>h.calls)),hc=h=>(H.find(x=>x.h===h)||{}).calls||0;
+  const bars=[...Array(24)].map((_,h)=>`<i style="height:${Math.round(hc(h)/mx*100)}%" title="${h}:00"></i>`).join('');
+  const peak=[...Array(24).keys()].sort((a,b)=>hc(b)-hc(a))[0],DAYS=['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'],bd=[...(O.days||[])].sort((a,b)=>b.calls-a.calls)[0];
+  const B=O.both_committed||{},E=O.ems||{},tr=E.ems_calls?Math.round(100*E.transports/E.ems_calls):null,C=O.cancels||{},MA=O.mutual_aid||{};
+  const ag=Object.entries(MA.by_agency||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,n])=>`${esc(a)} (${n})`).join(', ');
+  return `<div class="ops">
+    <div class="ob towns">${towns}</div>
+    <div class="ob"><h5>By platoon <span><span class="e">EMS</span> · <span class="f">Fire</span></span></h5><div class="ops4">${['A','B','C','D'].map(P).join('')}</div>
+      <h5 style="margin-top:1vh">By hour <span>busiest ${String(peak).padStart(2,'0')}00${bd?' · '+DAYS[bd.d]:''}</span></h5><div class="hbars">${bars}</div><div class="hlab"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>
+    <div class="ob"><h5 class="e">2nd ambulance needed</h5><div class="big">${B.times||0}<small> times${B.amb_dispatches?' · '+Math.round(100*B.times/B.amb_dispatches)+'% of runs':''}</small></div><div class="sm">${B.went!=null?`${B.went} went, ${B.cancelled} cancelled · `:''}${B.third?`3rd ambulance ${B.third} · `:''}both out ${hm2(B.minutes||0)}</div>
+      <h5 class="e" style="margin-top:1vh">Mutual aid received</h5><div class="big">${MA.calls||0}<small> calls</small></div><div class="sm">our towns, another agency's ambulance on scene, none of ours · calls we were toned on (monthly Board report has the full count)</div>${ag?`<div class="sm">${ag}</div>`:''}</div>
+    <div class="ob"><h5 class="e">Transports <span>${E.transports||0} of ${E.ems_calls||0} calls our ambulances were sent to</span></h5><div class="big">${tr!=null?tr+'%':'--'}</div>
+      <div class="sm">${(O.hospitals||[]).filter(h=>h.hosp).slice(0,3).map(h=>`${esc(HOSP[h.hosp]||h.hosp)} <b>${h.n}</b>${h.turnaround_s?` · ${dur(h.turnaround_s)} at hospital`:''}`).join('<br>')}${(()=>{const u=(O.hospitals||[]).find(h=>!h.hosp);return u&&u.n?`<br><span style="opacity:.7">${u.n} more, hospital not noted in CAD</span>`:''})()}</div>
+      <div class="sm">Committed per call <b>${dur(E.committed_s)}</b></div></div>
+    <div class="ob"><h5>Cancelled calls</h5><div class="cx"><span></span><span class="lb">Cancelled</span><span class="lb">Disregarded</span>
+      <span class="e">EMS</span><span>${(C.ems||{}).cancelled||0}</span><span>${(C.ems||{}).disregarded||0}</span>
+      <span class="f">Fire</span><span>${(C.fire||{}).cancelled||0}</span><span>${(C.fire||{}).disregarded||0}</span></div>
+      <div class="sm" style="margin-top:auto">Calls where we were dispatched and none of our units arrived. Crew swaps and extra units sent home after ours arrived are not counted. Disregarded = tones and print.</div></div>
+  </div>`;
+}
+function subscribe(){
+  const ch=sb.channel('display');let t;const re=()=>{clearTimeout(t);t=setTimeout(load,500)};
+  ['eso_shifts','unavailability','volunteer_shifts','roster_overrides','settings','calls','unit_clears','unit_status','events','preplans','responses','announcements','apparatus'].forEach(x=>ch.on('postgres_changes',{event:'*',schema:'public',table:x},re));
+  if(cfg.screen)ch.on('postgres_changes',{event:'*',schema:'public',table:'screens',filter:'id=eq.'+cfg.screen},p=>{if(p.new&&p.new.id)applyScreen(p.new)});
+  ch.subscribe();
+}
+function showStale(msg){$('#stale').textContent=msg;$('#stale').classList.toggle('hide',!msg)}
+
+// ================= roster (same rules as the duty board) =================
+const byId=id=>members.find(m=>m.id===id);
+function memberForShift(s){
+  if(s.member_id) return byId(s.member_id);
+  const n=(s.eso_name||'').toLowerCase();
+  return members.find(m=>(m.eso_name||'').toLowerCase()===n||m.name.toLowerCase()===n)
+      || members.find(m=>last(m.name).toLowerCase()===last(s.eso_name).toLowerCase()&&m.name[0].toLowerCase()===n[0]);
+}
+function quals(name){const m=members.find(x=>x.name===name);return {title:m?.title,q:[...(m?.ems_level?[m.ems_level]:[]),...(m?.fire_quals||[])]}}
+const isMedic=name=>quals(name).q.includes('Paramedic');
+const pb=p=>`<span class="b${EMS.includes(p)?' ems'+(p==='Paramedic'?' medic':''):FIRE.includes(p)?' fire':''}">${esc(p)}</span>`;
+function badges(name,extra){const {title:t,q}=quals(name);const l=[...q];if(extra&&!l.includes(extra))l.unshift(extra);
+  return (t?`<span class="b title">${esc(t)}</span>`:'')+[...l.filter(p=>EMS.includes(p)),...l.filter(p=>!EMS.includes(p))].map(pb).join('')}
+const plt=g=>(String(g).match(/^([A-D]) Platoon\b/i)||[])[1]?.toUpperCase();
+
+function roster(from=new Date(),to=null){
+  const t=from,win=!!to;
+  const inWin=x=>win?(x.start<to&&x.end>from):(x.start<=t&&x.end>t);
+  const U=[...unav.map(u=>({name:byId(u.member_id)?.name||'Unknown',start:D(u.start_at),end:D(u.end_at)})),
+           /* ESO time off (blue/PTO) is never shown (Fred 2026-11-26): unavailable = what members enter themselves */];
+  // now: out if unavailable at this moment; window: out if unavailable for the whole shift
+  const isOut=(n,s)=>win?U.some(u=>u.name===n&&u.start<=s.start&&u.end>=s.end):U.some(u=>u.name===n&&u.start<=t&&u.end>t);
+  const removed=new Set(overrides.map(o=>o.source_key));
+  const sh=eso.filter(s=>s.kind==='shift'&&!removed.has(s.source_key)).map(s=>({...s,name:memberForShift(s)?.name||s.eso_name,start:D(s.start_at),end:D(s.end_at)}))
+    .filter(s=>inWin(s)&&!isOut(s.name,s)).sort((a,b)=>a.start-b.start);
+  const V=vols.map(v=>({...v,name:byId(v.member_id)?.name||'Unknown',start:D(v.start_at),end:D(v.end_at)})).filter(v=>inWin(v)&&!isOut(v.name,v));
+  const LT=settings.lieutenants||{},CMD=settings.command_staff||[];
+  const byLast=(x,y)=>isMedic(y.name)-isMedic(x.name)||last(x.name).localeCompare(last(y.name));
+  let cmd=sh.filter(s=>/supervisor/i.test(s.grp)&&CMD.includes(s.name));
+  // Lieutenant row: the platoon's own LT; a covering LT only if that platoon's own LT is not on (Fred 2026-11-26)
+  const allLT=Object.values(LT).filter(Boolean),ownOn=p=>sh.some(x=>plt(x.grp)===p&&x.name===LT[p]);
+  let lts=sh.filter(s=>{const p=plt(s.grp);return !!p&&(LT[p]===s.name||(allLT.includes(s.name)&&!ownOn(p)))});
+  let rest=sh.filter(s=>plt(s.grp)&&!lts.includes(s)).sort(byLast);
+  let sup=sh.filter(s=>/supervisor/i.test(s.grp)&&!cmd.includes(s));
+  let ps=sh.filter(s=>/power/i.test(s.grp)).sort(byLast);
+  let ev=sh.filter(s=>/special/i.test(s.grp));
+  let vl=V.sort(byLast);
+  const seen=new Set(),take=a=>a.filter(s=>seen.has(s.name)?false:(seen.add(s.name),true));
+  cmd=take(cmd);lts=take(lts);rest=take(rest);sup=take(sup);ps=take(ps);vl=take(vl);ev=take(ev);
+  const onNow=[...seen];
+  const meds=onNow.filter(n=>isMedic(n)||vl.some(v=>v.name===n&&v.position==='Paramedic')).length;
+  const platoon=[...new Set(sh.map(s=>plt(s.grp)).filter(Boolean))];
+  const unList=U.filter(u=>inWin(u));
+  return {cmd,lts,rest,sup,ps,vl,ev,onNow,meds,platoon,unList};
+}
+const tomorrowWin=()=>{const a=new Date();a.setDate(a.getDate()+1);a.setHours(6,0,0,0);return [a,new Date(+a+24*H)]};
+
+// ================= news (RSS via rss2json, free) =================
+const FEEDS={national:[['NPR','https://feeds.npr.org/1001/rss.xml']],local:[['NBC10','https://www.nbcphiladelphia.com/?rss=y'],['6abc','https://6abc.com/feed/']],sports:[['Inquirer Sports','https://www.inquirer.com/arc/outboundfeeds/rss/category/sports/?outputType=xml'],['ESPN','https://www.espn.com/espn/rss/news']]};
+let news={};
+const NEWS_PER_COL=3;
+// The feed's own short summary, cleaned up and cut to about two sentences
+function summary(h){const d=document.createElement('div');d.innerHTML=String(h||'').replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi,'');
+  let t=(d.textContent||'').replace(/\s+/g,' ').trim();if(!t)return '';
+  const sn=t.match(/[^.!?]+[.!?]+(["'”’)]+)?/g)||[t];let o='';for(const x of sn){if((o+x).length>260&&o)break;o+=x;if(o.split(/[.!?]/).length>2)break}
+  o=o.trim();if(o.length>280)o=o.slice(0,277).replace(/\s\S*$/,'')+'…';return o}
+const ago=d=>{const m=Math.round((Date.now()-d)/6e4);return isNaN(m)?'':m<60?m+' min ago':m<1440?Math.round(m/60)+' hr ago':Math.round(m/1440)+' d ago'};
+async function loadNews(){
+  for(const [k,list] of Object.entries(FEEDS)){const out=[];
+    for(const [src,u] of list){try{const j=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(u)).then(r=>r.json());
+      (j.items||[]).forEach(it=>out.push({title:it.title,sum:summary(it.description||it.content),src,t:D((it.pubDate||'').replace(' ','T')+'Z')}))}catch(e){console.warn('news',src,e)}}
+    out.sort((a,b)=>(b.t||0)-(a.t||0));const seenT=new Set();
+    news[k]=out.filter(n=>n.title&&!seenT.has(n.title)&&seenT.add(n.title)).map(n=>({...n,ago:ago(n.t)}));}
+}
+
+// ================= Google Sheets (published CSV) =================
+let appData=null,annData=null;
+function parseCsv(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'){r.push(f);rows.push(r);r=[];f=''}else if(c!='\r')f+=c}
+  if(f||r.length){r.push(f);rows.push(r)}
+  const h=(rows.shift()||[]).map(x=>x.trim().toLowerCase());
+  return rows.filter(x=>x.some(v=>v.trim())).map(x=>Object.fromEntries(h.map((k,i)=>[k,(x[i]||'').trim()])))}
+async function loadSheets(){
+  try{if(cfg.appCsv){const r=parseCsv(await fetch(cfg.appCsv,{cache:'no-store'}).then(x=>x.text()));
+    appData=r.map(x=>({unit:x.unit,type:x.type,status:x.status||'In Service',note:x.note||x.notes,ret:x['expected return']||x.return}))}else appData=null}catch(e){console.warn('apparatus sheet',e);appData=null}
+  try{if(cfg.annCsv){const r=parseCsv(await fetch(cfg.annCsv,{cache:'no-store'}).then(x=>x.text())),now=new Date();
+    annData=r.filter(x=>(!x.start||D(x.start)<=now)&&(!x.end||D(x.end)>now)).map(x=>({type:x.type||'Notice',title:x.title,when:x.when,details:x.details}))}else annData=null}catch(e){console.warn('announcement sheet',e);annData=null}
+}
+// Admin page data first; the old Google Sheets links still work if no rows exist; samples only when nothing is set up
+const apps=()=>dbApp.length?dbApp.map(a=>({unit:a.unit,type:a.kind,status:a.status,note:a.note,ret:a.expected})):appData||SAMPLE_APP;
+const anns=()=>dbAnn.length?dbAnn.filter(a=>!a.pinned||a.details).map(a=>({type:a.kind,title:a.title,when:a.when_text,details:a.details})):annData||SAMPLE_ANN;
+const isSampleApp=()=>!dbApp.length&&!appData,isSampleAnn=()=>!dbAnn.length&&!annData;
+
+// ================= sidebar =================
+function renderSide(R){
+  const t=new Date();
+  $('#tm').textContent=hm(t);
+  $('#dt').textContent=t.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  $('#plt').innerHTML=(R.platoon.length?R.platoon.map(p=>p+' PLATOON').join(' / '):'&nbsp;')+`<small>${esc(cfg.name)}</small>`
+    +(R.platoon.length?`<div class="patches">${R.platoon.map(p=>`<img class="patch" src="patches/${p}.png" alt="${p} Platoon patch" onerror="this.outerHTML='<div class=&quot;patch-ph&quot;><div><b>${p}</b>patch<br>coming</div></div>'">`).join('')}</div>`:'');
+  const minS=+settings.minimum_staff||5,minM=+settings.minimum_medics||2;
+  const cls=R.onNow.length<minS?'bad':R.meds<minM?'warn':'ok';
+  $('#staffbox').className='staffbox '+cls;
+  $('#staffBig').innerHTML=`${R.onNow.length} ON DUTY<br>${R.meds} MEDIC${R.meds===1?'':'S'}`;
+  $('#staffLbl').textContent=cls==='bad'?`Below minimum of ${minS}`:cls==='warn'?`Under ${minM} paramedics`:'Staffing meets minimum';
+}
+
+// ================= weather (National Weather Service) =================
+let wx={now:null,periods:[],alerts:[]},wxUrls=null;let wxSeen=false;
+async function loadWx(){
+  try{
+    if(!wxUrls){const p=await fetch(`https://api.weather.gov/points/${LAT},${LON}`).then(r=>r.json());wxUrls={f:p.properties.forecast,h:p.properties.forecastHourly}}
+    const [f,h,a]=await Promise.all([fetch(wxUrls.f).then(r=>r.json()),fetch(wxUrls.h).then(r=>r.json()),fetch(`https://api.weather.gov/alerts/active?point=${LAT},${LON}`).then(r=>r.json())]);
+    wx.periods=f.properties.periods||[];wx.now=(h.properties.periods||[])[0]||null;
+    const old=new Set(wx.alerts.map(x=>x.id));
+    const lvl=e=>/warning|emergency/i.test(e)?'warning':/watch/i.test(e)?'watch':'advisory';
+    wx.alerts=(a.features||[]).map(x=>({id:x.id,event:x.properties.event,headline:x.properties.headline,ends:x.properties.ends||x.properties.expires,severity:x.properties.severity,level:lvl(x.properties.event)}))
+      .sort((p,q)=>['warning','watch','advisory'].indexOf(p.level)-['warning','watch','advisory'].indexOf(q.level));
+    const fresh=wx.alerts.filter(x=>!old.has(x.id));
+    if(fresh.length&&booted&&wxSeen) showWxAlert(fresh[0]); // only alerts issued after this screen started
+    wxSeen=true;
+  }catch(e){console.warn('weather',e)}
+  if(DEMO&&!wx.alerts.some(x=>x.demo)){const e=new Date(Date.now()+6*H).toISOString();
+    wx.alerts=[{id:'d1',demo:1,event:'Severe Thunderstorm Warning',headline:'SAMPLE warning',ends:e,level:'warning'},...wx.alerts.filter(x=>x.level!=='advisory'),{id:'d2',demo:1,event:'Winter Storm Watch',headline:'SAMPLE watch',ends:e,level:'watch'}]
+      .sort((p,q)=>['warning','watch','advisory'].indexOf(p.level)-['warning','watch','advisory'].indexOf(q.level))}
+  renderWxSide();renderAlertBar();
+}
+function renderWxSide(){
+  if(!wx.now){$('#wxSide').innerHTML='';return}
+  $('#wxSide').innerHTML=`<div class="wxnow" title="${esc(wx.now.shortForecast)}"><div class="wxic">${wxIcon(wx.now.shortForecast,wx.now.isDaytime)}</div><div class="t">${wx.now.temperature}°</div></div>`;
+}
+function wxIcon(f,day=true){f=String(f||'').toLowerCase();
+  return /thunder|t-storm/.test(f)?'⛈️':/snow|flurr|sleet|ice|freezing/.test(f)?'🌨️':/rain|shower|drizzle/.test(f)?'🌧️':/fog|haze|smoke|mist/.test(f)?'🌫️':/wind|breezy|blustery/.test(f)?'💨':
+    /mostly cloudy|overcast|^cloudy/.test(f)?'☁️':/partly|mostly sunny|mostly clear/.test(f)?(day?'⛅':'☁️'):/sunny|clear|fair/.test(f)?(day?'☀️':'🌙'):'🌡️'}
+function allAlerts(){return [...(wx.sim||[]),...wx.alerts].sort((p,q)=>['warning','watch','advisory'].indexOf(p.level)-['warning','watch','advisory'].indexOf(q.level))}
+function renderAlertBar(){
+  const A=allAlerts(),L=A.slice(0,3);$('#alertbar').classList.toggle('hide',!L.length);
+  const P=dbAnn.filter(a=>a.pinned).slice(0,2);$('#alertbar').classList.toggle('hide',!L.length&&!P.length);
+  $('#alertbar').innerHTML=L.map(a=>`<div class="wxa ${a.level}"><b>⚠ ${esc(a.event.toUpperCase())}</b><span>${a.ends?'Until '+esc(fmt(D(a.ends))):''}</span></div>`).join('')
+    +(A.length>3?`<div class="wxa advisory"><span>+${A.length-3} more alerts</span></div>`:'')
+    +P.map(a=>`<div class="wxa pin"><b>📌 ${esc(a.title)}</b><span>${esc(a.when_text||'')}</span></div>`).join('');
+}
+function showWxAlert(a){ // full-screen takeover for 30 seconds
+  if(!$('#run').classList.contains('hide')) return;
+  const r=$('#run');r.className='wx-'+(a.level||'advisory');r.dataset.mode='wx';
+  r.innerHTML=`<div class="runs"><div class="panel"><div class="top"><div class="kind">${a.level==='warning'?'WEATHER WARNING':a.level==='watch'?'WEATHER WATCH':'WEATHER ADVISORY'}</div></div>
+   <div class="mid" style="grid-template-columns:1fr"><div class="info"><div class="nature">${esc(a.event)}</div><div class="val">${esc(a.headline||'')}</div>
+   ${a.ends?`<div class="lbl">Until</div><div class="val">${esc(fmt(D(a.ends)))}</div>`:''}</div></div></div></div><div class="bar"><i id="runbar"></i></div>`;
+  r.classList.remove('hide');tone('alert');runTimer(30);
+}
+
+// ================= slides =================
+let order=[],idx=-1,rotT=null,booted=false;
+// Fire, EMS and leadership quotes (Fred 11/28). Short quotes with checked attributions.
+const QUOTES=[
+ ['I have no ambition in this world but one, and that is to be a fireman.','Chief Edward F. Croker','FDNY Chief of Department, 1899-1911','Fire'],
+ ['When a man becomes a fireman his greatest act of bravery has been accomplished. What he does after that is all in the line of work.','Chief Edward F. Croker','FDNY, 1908','Fire'],
+ ['Firefighters do not regard themselves as heroes because they do what the business requires.','Chief Edward F. Croker','FDNY','Fire'],
+ ['Prevent harm. Survive. Be nice.','Chief Alan Brunacini','Phoenix Fire Department','Fire'],
+ ['The most common injury in the fire service is hurt feelings.','Chief Alan Brunacini','Phoenix Fire Department','Leadership'],
+ ["Don't do anything that feels good when you are mad.",'Chief Alan Brunacini','Phoenix Fire Department','Leadership'],
+ ["If it's predictable, it's preventable.",'Gordon Graham','Public safety risk management','Fire'],
+ ['The building is your enemy. Know your enemy.','Francis L. Brannigan','Building Construction for the Fire Service','Fire'],
+ ['An ounce of prevention is worth a pound of cure.','Benjamin Franklin','Writing on fire safety in Philadelphia, 1735','Fire'],
+ ['Everyone Goes Home.','National Fallen Firefighters Foundation','Firefighter life safety initiative','Fire'],
+ ["We don't do EMS. We do mobile healthcare.",'Deputy Chief Fred Ellinger, Jr.','Bryn Athyn Fire Company','EMS'],
+ ["We don't bring patients to care. We bring care to patients.",'Deputy Chief Fred Ellinger, Jr.','Bryn Athyn Fire Company','EMS'],
+ ['There is a golden hour between life and death.','Dr. R Adams Cowley','Founder, Maryland Shock Trauma','EMS'],
+ ['At a cardiac arrest, the first procedure is to take your own pulse.','Samuel Shem','The House of God','EMS'],
+ ['Look for the helpers. You will always find people who are helping.','Fred Rogers','Advice from his mother','EMS'],
+ ['I attribute my success to this: I never gave or took any excuse.','Florence Nightingale','','EMS'],
+ ["Be quick, but don't hurry.",'John Wooden','','EMS'],
+ ['Slow is smooth, and smooth is fast.','Military and EMS saying','','EMS'],
+ ['Leadership is not about being in charge. It is about taking care of those in your charge.','Simon Sinek','','Leadership'],
+ ['Management is doing things right; leadership is doing the right things.','Peter Drucker','','Leadership'],
+ ['A leader is one who knows the way, goes the way, and shows the way.','John C. Maxwell','','Leadership'],
+ ['Leadership and learning are indispensable to each other.','John F. Kennedy','','Leadership'],
+ ['Plans are worthless, but planning is everything.','Dwight D. Eisenhower','','Leadership'],
+ ['The day soldiers stop bringing you their problems is the day you have stopped leading them.','General Colin Powell','','Leadership'],
+ ['Never tell people how to do things. Tell them what to do and they will surprise you with their ingenuity.','General George S. Patton','War As I Knew It','Leadership'],
+ ['Failing to prepare is preparing to fail.','John Wooden','','Leadership'],
+ ['We are what we repeatedly do. Excellence, then, is not an act, but a habit.','Will Durant','on Aristotle','Leadership'],
+ ['Discipline equals freedom.','Jocko Willink','Retired Navy SEAL commander','Leadership'],
+ ['Leaders aren\'t born, they are made. And they are made just like anything else, through hard work.','Vince Lombardi','','Leadership'],
+ ['Waste no more time arguing about what a good man should be. Be one.','Marcus Aurelius','Meditations','Leadership'],
+ ['Try and leave this world a little better than you found it.','Robert Baden-Powell','Founder of Scouting','Leadership'],
+];
+let quoteLast=-1;
+const pickQuote=()=>{let i;do{i=Math.floor(Math.random()*QUOTES.length)}while(QUOTES.length>1&&i===quoteLast);quoteLast=i;return QUOTES[i]};
+// Fred 12/1: BOD = 2nd Tuesday of the month, 1930, Borough Hall or Zoom. The Meetings calendar wins if it has the meeting
+// (moved dates); otherwise the 2nd-Tuesday rule. Slide shows from 7 days before (same weekday, from midnight) until the start time.
+// Zoom link is the admin setting bod_zoom (members-only, loaded after sign-in); never written in this public file (R-007, 12/3).
+const bodZoom=()=>DEMO?'https://example.org/sample-meeting':String(settings.bod_zoom||'').trim();
+function bodQr(){const z=bodZoom();if(!z||typeof qrcode!=='function')return '';
+  try{const q=qrcode(0,'M');q.addData(z);q.make();const id=(z.match(/\/j\/(\d{9,11})/)||[])[1];
+    return `<div class="bodq">${q.createSvgTag({cellSize:8,margin:2,scalable:true})}<div>Scan to join on Zoom</div>${id?`<small>Meeting ID ${id.replace(/^(\d{3})(\d{4})(\d+)$/,'$1 $2 $3')}</small>`:''}</div>`}catch(e){return ''}}
+function bodNext(now=new Date()){
+  const ev=(events||[]).filter(e=>/board of directors|\bbod\b/i.test(e.title||'')&&D(e.starts_at)>now).sort((a,b)=>D(a.starts_at)-D(b.starts_at))[0];
+  if(ev)return D(ev.starts_at);
+  for(let i=0;i<3;i++){const f=new Date(now.getFullYear(),now.getMonth()+i,1);const d=new Date(f.getFullYear(),f.getMonth(),1+((2-f.getDay()+7)%7)+7,19,30);
+    if(+d>+now)return d}}
+function bodShow(now=new Date()){const d=bodNext(now);if(!d)return false;const from=new Date(d.getFullYear(),d.getMonth(),d.getDate()-7);return +now>=+from&&+now<+d}
+function rotNow(now=new Date()){const d=now.getDate(),y=now.getFullYear(),m=now.getMonth(),last=new Date(y,m+1,0).getDate();
+  const P=[{n:'Period 1',a:1,b:10,p:'319-1',s:'319-2',c:'ra'},{n:'Period 2',a:11,b:20,p:'319-2',s:'319-3',c:'rb'},{n:'Period 3',a:21,b:last,p:'319-3',s:'319-1',c:'rc'}];
+  const cur=P.find(x=>d>=x.a&&d<=x.b),nxt=P[(P.indexOf(cur)+1)%3],nd=cur===P[2]?new Date(y,m+1,1):new Date(y,m,cur.b+1);
+  // Fred 11/30: a unit marked out of service on Apparatus Status drops out; the next unit in the rotation moves up
+  const oos=oosUnits(),third=['319-1','319-2','319-3'].find(u=>u!==cur.p&&u!==cur.s),avail=[cur.p,cur.s,third].filter(u=>!oos.has(u));
+  const ep=avail[0]||null,es=avail[1]||null,out=[cur.p,cur.s].filter(u=>oos.has(u));
+  return {P,cur,nxt,nd,d,last,y,m,left:cur.b-d+1,ep,es,out}}
+// apparatus marked out of service on the admin page (Apparatus Status)
+function oosUnits(){try{if(isSampleApp())return new Set();return new Set(apps().filter(a=>/out/i.test(a.status||'')).map(a=>String(a.unit).toUpperCase()))}catch(e){return new Set()}}
+// Fire apparatus rotation (Fred 11/30): E19-1 first-due the 1st-15th, SD19-1 the 16th to the end of the month
+function fireRot(now=new Date()){const d=now.getDate(),y=now.getFullYear(),m=now.getMonth(),first=d<=15;
+  const p=first?'E19-1':'SD19-1',o=first?'SD19-1':'E19-1',oos=oosUnits(),nd=first?new Date(y,m,16):new Date(y,m+1,1);
+  const ep=!oos.has(p)?p:!oos.has(o)?o:null;return {p,o,ep,out:oos.has(p)?[p]:[],nd,left:Math.round((nd-new Date(y,m,d))/864e5)}}
+const rotTag=u=>{const r=rotNow(),f=fireRot();u=String(u).toUpperCase();
+  return u===r.ep||u===f.ep?'<i class="rtag p">PRIMARY</i>':u===r.es?'<i class="rtag s">SECONDARY</i>':''};
+// Fred 12/1: Training slide. Drill = Tuesday drill, shown from 7 days before; TB = Team Building weekly topic, Mon 0600 to next Mon 0600.
+// Types come from the Training calendar titles: "Drill: <topic>" or "TB: <topic>". Calendar only (no demo data, Fred 12/3):
+// the slide is skipped when there is no drill in the next 7 days and no TB topic for this week.
+function trainParse(e){const t=String(e.title||'');if(/^training test\b/i.test(t))return null;   // old samples never show (Fred 12/3)
+  const m=t.match(/^(drill|tb|team building)\s*[-–:]\s*(.*)$/i);return m?{type:/^drill/i.test(m[1])?'drill':'tb',topic:m[2]||t,e}:null}
+function trainNow(now=new Date()){const L=events.filter(e=>e.tag==='Training').map(trainParse).filter(Boolean);
+  const drill=L.filter(x=>x.type==='drill'&&D(x.e.ends_at||x.e.starts_at)>now&&(()=>{const s=D(x.e.starts_at);return (new Date(s.getFullYear(),s.getMonth(),s.getDate())-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5<=7})()).sort((a,b)=>D(a.e.starts_at)-D(b.e.starts_at))[0]||null;
+  const tb=L.filter(x=>x.type==='tb'&&D(x.e.starts_at)<=now&&D(x.e.ends_at||x.e.starts_at)>now)[0]||null;
+  return {drill,tb,any:!!(drill||tb)}}
+function slideHtml(k){
+  if(k==='roster'||k==='tomorrow'){
+    const tw=k==='tomorrow'?tomorrowWin():null,R=tw?roster(tw[0],tw[1]):roster();
+    const span=s=>tw?`${hm(s.start)}–${hm(s.end)}${s.start.getDate()!==tw[0].getDate()?' '+s.start.toLocaleDateString('en-US',{weekday:'short'}):''}`:'';
+    const card=(s,cls,st)=>`<div class="card ${cls||''}"><div class="av">${esc(ini(s.name))}</div><div><div class="nm">${esc(s.name)}</div><div class="bd">${badges(s.name,s.position)}</div>${st?`<div class="sub2">${esc(st)}</div>`:''}</div></div>`;
+    const sec=(h,l,cls)=>l.length?`<div class="sec">${esc(h)}</div>`+l.map(s=>card(s,cls,span(s))).join(''):'';
+    let b=sec('Command Staff',R.cmd,'cmd')+sec('Lieutenant',R.lts,'lt')+sec(tw?'Crew':'On Duty',R.rest)+sec('Supervisor',R.sup)+sec('Power Shift',R.ps)+sec('Volunteers',R.vl,'vol')+sec('Special Event',R.ev);
+    if(R.unList.length) b=`<div class="sec un">${tw?'Unavailable tomorrow':'Unavailable now'}</div>`+R.unList.map(u=>card(u,'un',tw?fmt(u.start)+' to '+fmt(u.end):'')).join('')+b; // Fred 12/1: unavailable at the top
+    const dname=tw?tw[0].toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}):'';
+    return {h:tw?"Tomorrow's Crew":'On Duty',sub:tw?`${dname} · 0600 to 0600`+(R.platoon.length?' · '+R.platoon.map(p=>p+' Platoon').join(' / '):''):'',fit:true,
+      body:`<div class="roster">${b||`<div class="empty">${tw?'No shifts scheduled for tomorrow yet.':'No one is on duty.'}</div>`}</div>`}}
+  if(k==='calendar'){const L=(events.length?events:DEMO?demoEvents():[]).filter(e=>D(e.ends_at||e.starts_at)>=new Date()).slice(0,6),smp=!events.length&&DEMO;
+    const when=e=>{const d=D(e.starts_at);return `${esc(d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))}<small>${e.all_day?'All day':esc(hm(d))}</small>`};
+    return {h:'Upcoming Events',sub:(smp?'<span class="sample">SAMPLE</span> ':'')+'',raw:true,
+      body:`<div class="cal">${L.map(e=>`<div class="ev"><div class="when">${when(e)}</div><div><div class="tt">${e.tag?`<span class="evtag" style="background:${esc(tagColors[e.tag]||'#555')}">${esc(e.tag)}</span>`:''}${esc(e.title)}</div>${e.location?`<div class="lo">${esc(e.location)}</div>`:''}</div></div>`).join('')||'<div class="empty">No events on the station calendar yet.</div>'}</div>`}}
+  if(k==='bod'){const now=new Date(),m=bodNext(now),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()),t1=new Date(m.getFullYear(),m.getMonth(),m.getDate());
+    const days=Math.round((t1-t0)/864e5),live=false,hhmm=hm(m).replace(':','');
+    const big=days===0?'TONIGHT':days===1?'1':String(days),unit=days===0?'':days===1?'day to go':'days to go';
+    const when=m.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+    return {h:'Board of Directors Meeting',sub:'',body:`<div class="bod">
+      <div class="bodc${days===0||live?' tn':''}"><div class="bn">${big}</div>${unit?`<div class="bu">${unit}</div>`:''}</div>
+      <div class="bodt"><div class="bk">Volunteers &amp; career employees</div><div class="bh">Your voice shapes this company.</div>
+        <div class="bw"><span>📅 ${esc(when)}</span><span>🕖 ${days===0?'Tonight at '+hhmm:hhmm}</span><span>🏛️ Borough Hall</span><span>💻 or Zoom</span></div>
+        <div class="bp">All members and employees are encouraged to attend. Hear what's planned, ask questions and help decide where we go next.</div></div>
+      ${bodQr()}</div>`}}
+  if(k==='rotation'){const now=new Date(),R0=rotNow(now),{P,cur,nxt,nd,d,last,y,left}=R0;
+    const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+    const mon=now.toLocaleDateString('en-US',{month:'long'}),mo=now.toLocaleDateString('en-US',{month:'short'});
+    const days=Array.from({length:last},(_,i)=>{const n=i+1,c=P.find(x=>n>=x.a&&n<=x.b).c;return `<i class="${c}${n<d?' past':''}${n===d?' today':''}">${n}</i>`}).join('');
+    return {h:'EMS Unit Rotation',sub:`${mon} ${y} · primary ambulance rotates every 10 days`,body:`<div class="rot">
+      <div class="rothero"><div class="rhb"><div class="ic">🚑</div><div><div class="lb">Primary today</div><div class="un">${R0.ep||'—'}</div><div class="nx">${left===1?'Last day':left+' days left'} · ${esc(nxt.p)} takes over ${esc(nd.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}))}</div></div></div>
+        <div class="rhb sec2"><div class="ic">🚑</div><div><div class="lb">Secondary today</div><div class="un">${R0.es||'—'}</div><div class="nx">${esc(cur.n)} · ${mo} ${ord(cur.a)} to ${ord(cur.b)}</div></div></div></div>
+      <div class="rotgrid">${P.map(x=>`<div class="rp${x===cur?' now':''}">${x===cur?'<span class="tag">NOW</span>':''}<div class="pn">${x.n}</div><div class="pd">${ord(x.a)} – ${x===P[2]?'End of month':ord(x.b)}</div>
+        <div class="pu"><div class="p"><small>Primary</small><b>${x.p}</b></div><div><small>Secondary</small><b>${x.s}</b></div></div></div>`).join('')}</div>
+      <div><div class="rmonth" style="--n:${last}">${days}</div><div class="rleg"><span style="--c:#b71c1c">319-1 primary</span><span style="--c:#2f5f93">319-2 primary</span><span style="--c:#2e7d4a">319-3 primary</span></div></div></div>`}}
+  if(k==='quote'){const [q,a,r,c]=pickQuote();
+    return {h:'Words to Lead By',sub:'',body:`<div class="qt qt-${c.toLowerCase()}"><div class="qm">“</div>
+      <blockquote>${esc(q)}</blockquote><div class="qa">${esc(a)}${r?`<span>${esc(r)}</span>`:''}</div><img class="ql" src="logo.png" alt=""></div>`}}
+  if(k==='faces') return {h:'The Faces of Station 19-1',sub:'',flush:true,
+    body:`<div class="faces"><div class="bg" style="background-image:url(slides/faces-19-1.jpg)"></div><img src="slides/faces-19-1.jpg" alt="The Faces of FMFR Station 19-1"></div>`};
+  if(k==='facebook'){const ago=t=>{const m=Math.max(0,(Date.now()-D(t))/6e4);return m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+' hr ago':Math.round(m/1440)===1?'Yesterday':Math.round(m/1440)+' days ago'};
+    const img=u=>u?`<img src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('.fbimg').classList.add('noimg')">`:'';
+    const [a,...rest]=fbPosts,txt=(m,n)=>{m=String(m||'').trim();m=m.replace(/\r/g,'');return esc(m.length>n?m.slice(0,n).replace(/\s+\S*$/,'').replace(/[\s.,;:!-]+$/,'')+'…':m).replace(/\*\*([^*\n]+?)\*\*/g,'<b>$1</b>').replace(/\*\*/g,'').replace(/\n{2,}/g,'<span class="gap"></span>').replace(/\n/g,'<br>')};
+    const card=p=>`<div class="fbs">${p.image?`<div class="fbimg">${img(p.image)}</div>`:''}<div class="fbst"><div class="fbwhen">${ago(p.posted_at)}</div><div class="fbtx">${txt(p.message,170)||'<i>Photo</i>'}</div></div></div>`;
+    return {h:'From Our Facebook',sub:(DEMO?'<span class="sample">SAMPLE</span> ':'')+'',raw:true,
+      body:`<div class="fb${rest.length?'':' solo'}"><div class="fbm">${a.image?`<div class="fbimg big"><div class="bg" style="background-image:url('${esc(a.image)}')"></div>${img(a.image)}</div>`:''}
+        <div class="fbmt"><div class="fbwhen"><span class="fbf">f</span>${ago(a.posted_at)}</div><div class="fbtx big">${txt(a.message,a.image?1700:1800)}</div></div></div>
+        ${rest.length?`<div class="fbside">${rest.map(card).join('')}</div>`:''}</div>`}}
+  if(k==='birthday'){const now=new Date(),mon=now.toLocaleDateString('en-US',{month:'long'}),mo=now.toLocaleDateString('en-US',{month:'short'}),td=now.getDate();
+    const L=[...bdays].sort((a,b)=>a.day-b.day||String(a.name).localeCompare(b.name)),two=L.length>3;
+    const row=b=>{const t=+b.day===td,info=[b.status,b.title].filter(Boolean).join(' · ');
+      return `<div class="bdr${t?' today':''}"><div class="bdd">${t?'<b>Today!</b>':''}<span>${esc(mo)} ${+b.day}</span></div><div><div class="bdn">${t?'🎂 ':''}${esc(b.name)}</div>${info?`<div class="bdi">${esc(info)}</div>`:''}</div></div>`};
+    return {h:`Happy Birthday · ${mon}`,sub:(DEMO?'<span class="sample">SAMPLE</span> ':'')+'',raw:true,
+      body:`<div class="bday"><div class="bdart"><div class="bg"></div><img src="slides/birthday.jpg" alt="Happy Birthday from Fetters Mill Fire Rescue"></div>
+        <div class="bdband">Happy Birthday to Our Volunteers and Career Staff</div>
+        <div class="bdwin"><div class="bdcols ${two?'two':'one'}">${two?[L.slice(0,Math.ceil(L.length/2)),L.slice(Math.ceil(L.length/2))].map(h=>`<div class="bdc">${h.map(row).join('')}</div>`).join(''):`<div class="bdc">${L.map(row).join('')}</div>`}</div></div></div>`}}
+  if(k==='training'){const now=new Date(),{drill,tb}=trainNow(now),dl=x=>esc(D(x).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}));
+    const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());let dhtml='<div class="trnone">No drill scheduled in the next 7 days.</div>';
+    if(drill){const s=D(drill.e.starts_at),en=D(drill.e.ends_at||drill.e.starts_at),days=Math.round((new Date(s.getFullYear(),s.getMonth(),s.getDate())-t0)/864e5);
+      const live=now>=s&&now<en,cd=live?'IN PROGRESS':days===0?'TONIGHT':days===1?'TOMORROW':'IN '+days+' DAYS';
+      dhtml=`<div class="trcd${live||days===0?' hot':''}">${cd}</div><div class="trtopic">${esc(drill.topic)}</div>
+        <div class="trwhen">📅 ${dl(s)}<br>🕖 ${hm(s).replace(':','')}–${hm(en).replace(':','')}${drill.e.location?`<br>📍 ${esc(String(drill.e.location).split(',')[0])}`:''}</div>`}
+    let thtml='<div class="trnone">No Team Building topic posted for this week.</div>';
+    if(tb){const s=D(tb.e.starts_at),en=new Date(+D(tb.e.ends_at||tb.e.starts_at)-1),f=x=>esc(x.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}));
+      thtml=`<div class="trcd tbw">THIS WEEK</div><div class="trtopic">${esc(tb.topic)}</div><div class="trwhen">📅 ${f(s)} to ${f(en)}<br>👥 Covered by every shift this week</div>`}
+    return {h:'Training',sub:'Weekly drill and Team Building topic',raw:true,body:`<div class="train">
+      <div class="trc drill"><div class="trh">🔥 Next Drill <span>Tuesdays 1900–2200</span></div>${dhtml}</div>
+      <div class="trc tb"><div class="trh">🤝 Team Building (TB) <span>Mon 0600 to Mon 0600</span></div>${thtml}</div></div>`}}
+  if(k==='weather'){
+    const p=wx.periods.slice(0,6);
+    return {h:'Weather',sub:'',body:`<div class="wxgrid"><div class="fc">${p.map(x=>`<div class="fcp"><div class="pn">${esc(x.name)}</div><div class="pt">${x.temperature}°</div><div class="ps">${esc(x.shortForecast)} · ${esc(x.windSpeed)}</div></div>`).join('')||'<div class="empty">Weather unavailable</div>'}</div>
+      <div class="radar"><img src="${RADAR}?t=${Date.now()}" alt="Radar loop, Mount Holly NJ"></div></div>`}}
+  if(k==='traffic') return {h:'Local Traffic',sub:'',flush:true,body:(a=>`<div style="position:relative;width:100%;height:100%;overflow:hidden"><iframe class="fill" style="position:absolute;left:0;top:0;width:${a*100}%;height:${a*100}%;transform:scale(${1/a});transform-origin:0 0" src="https://embed.waze.com/iframe?zoom=${cfg.tzoom||15}&lat=${LAT}&lon=${LON}&pin=1&ct=livemap" loading="lazy" title="Traffic map"></iframe></div>`)(+cfg.tarea||1)};
+  if(k==='news'){
+    const col=(h,L)=>`<div class="ncol"><div class="nh">${esc(h)}</div>${(L||[]).slice(0,NEWS_PER_COL).map(n=>`<div class="ni"><div class="nt2">${esc(n.title)}</div>${n.sum?`<div class="nsum">${esc(n.sum)}</div>`:''}<div class="ns">${esc(n.src)}${n.ago?' · '+esc(n.ago):''}</div></div>`).join('')||'<div class="ns">Loading…</div>'}</div>`;
+    return {h:'News and Sports Headlines',sub:'',body:`<div class="news">${col('National',news.national)}${col('Local',news.local)}${col('Sports',news.sports)}</div>`}}
+  if(k==='apparatus'){const L=apps(),smp=isSampleApp();
+    const cls=s=>/out/i.test(s)?'oos':/limit|reserve|restrict/i.test(s)?'lim':'';
+    const R=rotNow(),F=fireRot(),dd=x=>esc(x.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}));
+    const rl=`<div class="rotline"><span>🚑 EMS rotation</span>${R.ep?`<b>Primary ${R.ep}</b>`:'<b>No ambulance available</b>'}${R.es?`<b class="s">Secondary ${R.es}</b>`:''}
+        <em>${R.out.length?`${R.out.join(', ')} out of service · `:''}${R.left===1?'Last day':R.left+' days left'} · ${(()=>{const N=rotNow(R.nd);return N.ep===R.nxt.p?`${esc(R.nxt.p)} becomes primary ${dd(R.nd)}`:`${dd(R.nd)}: ${esc(R.nxt.p)} is out of service, ${esc(N.ep||'none')} will be primary`})()}</em></div>
+      <div class="rotline fire"><span>🚒 Fire rotation</span>${F.ep?`<b>First due ${F.ep}</b>`:'<b>No engine or squad available</b>'}
+        <em>${F.out.length?`${F.out[0]} out of service, ${F.ep||'none'} covering · `:''}${F.left===1?'Last day':F.left+' days left'} · ${(()=>{const N=fireRot(F.nd);return N.ep===F.o?`${F.o} takes over ${dd(F.nd)}`:`${dd(F.nd)}: ${F.o} is out of service, ${N.ep||'none'} stays first due`})()}</em></div>`;
+    return {h:'Apparatus Status',sub:(smp?'<span class="sample">SAMPLE</span> ':'')+'',raw:true,body:rl+`<div class="app">${L.map(a=>`<div class="unit ${cls(a.status)}"><div class="id">${esc(a.unit)}${rotTag(a.unit)}</div><div class="ty">${esc(a.type||'')}</div><div class="stt">${esc((a.status||'').toUpperCase())}</div>${a.note?`<div class="nt">${esc(a.note)}</div>`:''}${a.ret?`<div class="nt">Expected: ${esc(a.ret)}</div>`:''}</div>`).join('')}</div>`}}
+  if(k.startsWith('ann:')){const a=anns()[+k.slice(4)]||{},smp=isSampleAnn(),ty=(a.type||'Notice').toLowerCase();
+    const icon={training:'🎓',birthday:'🎂',meeting:'📋',notice:'📣'}[ty]||'📣';
+    return {h:a.type||'Announcement',sub:smp?'<span class="sample">SAMPLE</span>':'',raw:true,body:`<div class="ann ${esc(ty)}"><div class="ic">${icon}</div><div><div class="ty">${esc(a.type||'')}</div><div class="tt">${esc(a.title||'')}</div>${a.when?`<div class="wh">${esc(a.when)}</div>`:''}${a.details?`<div class="dt2">${esc(a.details)}</div>`:''}</div></div>`}}
+  if(k==='deck'){const u=cfg.deckUrl.replace(/\/(edit|pub|embed).*$/,'');
+    return {h:'Slides',sub:'',flush:true,body:u?`<iframe class="fill" src="${esc(u)}/embed?start=true&loop=true&delayms=10000&rm=minimal" title="Slides"></iframe>`:'<div class="empty">No Google Slides deck linked yet.</div>'}}
+  if(k==='turnout'){const f=turnout&&turnout.from?D(turnout.from).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+    return {h:'Turn Out Times - YTD',sub:(DEMO?'<span class="sample">SAMPLE</span> ':''),raw:true,body:turnoutHtml()}}
+  if(k==='ops'){const f=ops&&ops.from?D(ops.from).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
+    return {h:'Operations - YTD',sub:(DEMO?'<span class="sample">SAMPLE</span> ':'')+'',raw:true,body:opsHtml()}}
+  if(k==='calls'){
+    const L=calls.filter(c=>c.first_dispatch_email).slice(0,9);
+    return {h:'Recent Calls - Last 24 Hours',sub:'',body:`<div class="calls">${L.map(c=>{const ours=[...(c.ems_units||[]),...(c.fire_units||[])];
+      return `<div class="callrow ${c.run_screen||''}"><div class="t">${esc(hm(D(c.first_dispatch_email)))}<div class="sub2">${esc(c.incident)}</div></div>
+      <div><div class="n">${esc(title(c.nature))} ${c.priority?`<span class="chip">${esc(c.priority)}</span>`:''}</div><div class="a">${esc(c.place?title(c.place):'')}</div></div>
+      <div><div>${esc(c.address||'')}</div><div class="a">${esc(TOWNS[c.mun]||c.mun||'')}</div></div>
+      <div>${(c.units||[]).map(u=>`<span class="chip${ours.includes(u)?' ours':''}">${esc(u)}</span>`).join('')}</div></div>`}).join('')||'<div class="empty">No calls in the last 24 hours.</div>'}</div>`}}
+  return {h:k,sub:'',body:''};
+}
+function slideKeys(){const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{},o=(g.order||[]).filter(k=>k in SLIDES);return [...o,...Object.keys(SLIDES).filter(k=>!o.includes(k))]}
+function slideSecs(k){const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{},b=String(k).startsWith('ann:')?'announce':k,v=+((g.per||{})[b])||+g.secs||cfg.rot;return Math.max(5,Math.min(600,v))}
+function slideOffAll(k){const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{};return (g.off||[]).includes(k)}
+function buildOrder(){order=[];for(const k of slideKeys()){if(!cfg.slides[k]||slideOffAll(k))continue;if(k==='calls'&&!canCalls&&!DEMO)continue;if(k==='deck'&&!cfg.deckUrl)continue;if(k==='bod'&&!bodShow())continue;if(k==='birthday'&&!bdays.length)continue;if(k==='facebook'&&!fbPosts.length)continue;if(k==='training'&&!trainNow().any)continue;if(k==='calendar'&&!events.length&&!DEMO)continue;if(k==='turnout'&&!(turnout&&(turnout.rows||[]).length))continue;if(k==='ops'&&!(ops&&ops.calls&&(ops.calls.EMS+ops.calls.FIRE)))continue;
+  if(k==='announce')anns().forEach((_,i)=>order.push('ann:'+i));else order.push(k)}if(!order.length)order=['roster']}
+function showSlide(i){
+  buildOrder();idx=(i+order.length)%order.length;const k=order[idx],s=slideHtml(k);
+  const el=document.createElement('section');el.className='slide';
+  el.innerHTML=`<div class="slidehead"><h1>${esc(s.h)}</h1><span class="sub">${s.raw?s.sub:esc(s.sub)}</span><span class="dots">${order.map((_,j)=>`<i class="dot${j===idx?' on':''}"></i>`).join('')}</span></div><div class="prog" id="prog"></div><div class="body${s.flush?' flush':''}">${s.body}</div>`;
+  const box=$('#slides');box.appendChild(el);if(s.fit)fitBody(el.querySelector('.body'));if(k==='birthday')bdScroll(el,slideSecs(k));requestAnimationFrame(()=>el.classList.add('on'));
+  [...box.children].slice(0,-1).forEach(o=>{o.classList.remove('on');setTimeout(()=>o.remove(),700)});
+  const pr=el.querySelector('#prog');pr.style.transition='none';pr.style.width='0';const dw=slideSecs(k);if(!HOLD)requestAnimationFrame(()=>{pr.style.transition=`width ${dw}s linear`;pr.style.width='100%'});
+  clearTimeout(rotT);if(!HOLD)rotT=setTimeout(()=>showSlide(idx+1),dw*1000);
+}
+function bdScroll(el,secs){ // long months: slow scroll down, pause, back up (Fred 12/1)
+  setTimeout(()=>{const w=el.querySelector('.bdwin'),c=w&&w.firstElementChild;if(!c||isPhone())return;const over=c.scrollHeight-w.clientHeight;if(over<=4)return;
+    const t=Math.max(4,secs-6);c.style.transition=`transform ${t*0.45}s linear`;
+    setTimeout(()=>{c.style.transform=`translateY(${-over}px)`},2000);setTimeout(()=>{c.style.transform='none'},2000+t*450+1500)},300)}
+const isPhone=()=>matchMedia('(max-width:820px),(orientation:portrait)').matches;
+function fitBody(b){ // shrink the crew list until everyone fits on screen
+  const r=b&&b.firstElementChild;if(!r)return;if(isPhone()){r.style.zoom=1;r.style.gridTemplateColumns='';return}let z=1;r.style.zoom=1;
+  r.style.gridTemplateColumns='';delete r.dataset.c3;
+  for(let i=0;i<40&&b.scrollHeight>b.clientHeight+2&&z>0.35;i++){z-=0.03;r.style.zoom=z;
+    if(z<0.72&&!r.dataset.c3){r.dataset.c3=1;r.style.gridTemplateColumns='repeat(3,minmax(0,1fr))';z=Math.min(1,z+0.2);r.style.zoom=z}}
+}
+function renderAll(){const R=roster();renderSide(R);const k=order[idx];
+  if(booted&&(k==='roster'||k==='tomorrow')&&$('#run').classList.contains('hide')){const b=document.querySelector('.slide.on .body');if(b){b.innerHTML=slideHtml(k).body;fitBody(b)}}}
+const refit=()=>{const k=order[idx];if(k==='roster'||k==='tomorrow')fitBody(document.querySelector('.slide.on .body')||document.querySelector('#slides .slide:last-child .body'))};
+window.addEventListener('resize',refit);
+new ResizeObserver(refit).observe(document.getElementById('slides'));
+
+// ================= run screen =================
+const shownCalls=new Set();let firstCheck=true;
+function checkNewCalls(){
+  const now=Date.now();
+  for(const c of calls){
+    if(!c.run_screen||!c.last_dispatch_email) continue;
+    const key=c.incident+'|'+c.run_screen;
+    const fresh=now-D(c.last_dispatch_email)<6*60*1000; // email time within 6 minutes (relay checks every minute)
+    if(firstCheck||!fresh){shownCalls.add(key);continue}
+    if(!shownCalls.has(key)){shownCalls.add(key);showRun(c)}
+  }
+  firstCheck=false;
+}
+const fullAddr=c=>(c.address||'')+', '+(TOWNS[c.mun]||'Montgomery County')+', PA';
+const routeUrl=c=>`https://maps.google.com/maps?saddr=${encodeURIComponent(cfg.station||DEF.station)}&daddr=${encodeURIComponent(fullAddr(c))}&dirflg=d&output=embed`;
+const pinUrl=c=>`https://maps.google.com/maps?q=${encodeURIComponent(fullAddr(c))}&t=k&z=18&output=embed`;
+const geoCache={};
+async function geocode(c){ // OpenStreetMap lookup (free, light use) for the street view position
+  const q=fullAddr(c);if(geoCache[q])return geoCache[q];
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q='+encodeURIComponent(q)).then(x=>x.json());
+    if(r&&r[0])return geoCache[q]={lat:+r[0].lat,lon:+r[0].lon}}catch(e){console.warn('geocode',e)}
+  return null}
+async function fillStreet(c,token){
+  const box=document.getElementById('sv');if(!box)return;
+  const g=await geocode(c);if(token!==runToken)return;
+  box.innerHTML=g?`<span class="tag">STREET VIEW</span><iframe class="fill" src="https://maps.google.com/maps?q=&layer=c&cbll=${g.lat},${g.lon}&cbp=11,0,0,0,0&output=svembed" title="Street view"></iframe>`
+                 :`<span class="tag">AERIAL</span><iframe class="fill" src="${pinUrl(c)}" title="Aerial map"></iframe>`;
+}
+// ours = 319 ambulances/officers and 19-1 apparatus; everything else in Units Due is "also due"
+const isOurs=u=>/319/.test(u)||/19-1$/.test(u);
+// NC319 = No Crew (Fred 12/1): toned for 319 but covered by mutual aid; covering units = everything that isn't an NC code
+const isNC=c=>(c.units||[]).includes('NC319')&&!(c.ems_units||[]).length&&!(c.fire_units||[]).length,ncCover=c=>(c.units||[]).filter(u=>!/^NC/.test(u));
+// Prior Events lines look like "E2604171 01-16-2026 ABDOMINAL PAINS"
+function priors(c){const out=[],yr=Date.now()-365*24*H;
+  for(const m of String(c.prior_events||'').matchAll(/([EF]\d{6,})\s+(\d{2})-(\d{2})-(\d{4})\s+([^\n]*)/g)){
+    const d=new Date(+m[4],m[2]-1,+m[3]);if(+d>=yr&&m[1]!==c.incident)out.push({inc:m[1],d,what:m[5].trim()})}
+  return out.sort((a,b)=>b.d-a.d)}
+const normAddr=a=>String(a||'').toUpperCase().replace(/\s+/g,' ').replace(/\b(ROAD)\b/g,'RD').replace(/\b(STREET)\b/g,'ST').replace(/\b(AVENUE)\b/g,'AVE').replace(/\b(DRIVE)\b/g,'DR').replace(/\b(LANE)\b/g,'LN').replace(/\b(PIKE)\b/g,'PK').trim();
+const preplanFor=c=>c.address&&(preplans.length?preplans:DEMO?demoPreplans():[]).find(p=>normAddr(p.address)===normAddr(c.address)&&(!p.mun||!c.mun||p.mun===c.mun));
+// ================= who is responding (from the call page) =================
+function respFor(inc){return resps.filter(r=>r.incident===inc).map(r=>({...r,m:members.find(x=>x.id===r.member_id)}))
+  .sort((a,b)=>(a.mode==='scene')-(b.mode==='scene')||(D(a.eta_at||a.responded_at)-D(b.eta_at||b.responded_at)))}
+const lastName=n=>{const p=String(n||'Member').replace(/\s+(Jr\.?|Sr\.?|II|III)$/,'').split(' ');return p[p.length-1]};
+function respChip(r,short){const m=r.m||{},q=[m.ems_level==='Paramedic'?'Medic':m.ems_level,...(m.fire_quals||[]).filter(x=>x!=='Fire Police')].filter(Boolean).join('/');
+  const left=r.eta_at?Math.ceil((D(r.eta_at)-Date.now())/6e4):null;
+  const eta=r.mode==='scene'?'scene':left===null?'':left<=0?'due':left+' min';
+  return `<span class="rch${r.mode==='scene'?' sc':''}${left!==null&&left<=0&&r.mode!=='scene'?' due':''}">${esc(short?lastName(m.name):m.name||'Member')}${q?`<i>${esc(q)}</i>`:''}${eta?`<em>${esc(eta)}</em>`:''}</span>`}
+function respHtml(inc){const L=respFor(inc);
+  return `<div class="lbl">Responding${L.length?` · <b>${L.length}</b>`:''}</div>${L.length?`<div class="rl">${L.map(r=>respChip(r)).join('')}</div>`:'<div class="val" style="color:var(--mute)">No one yet</div>'}`}
+function renderResp(){document.querySelectorAll('#run [data-resp]').forEach(e=>e.innerHTML=respHtml(e.dataset.resp));renderActive()}
+setInterval(()=>{if(resps.length)renderResp()},30*1000);
+
+let runToken=0,runCalls=[];
+let runT=null,runEnd=0,cdT=null;
+function panelHtml(c,isNew){
+  const kind=c.run_screen==='fire'?'fire':'ems',nc=isNC(c),ours=nc?['NC319']:(c.units||[]).filter(isOurs),also=nc?ncCover(c):(c.units||[]).filter(u=>!isOurs(u));
+  const disp=D(c.first_dispatch_email||c.last_dispatch_email),pr=priors(c),pp=preplanFor(c),two=runCalls.length>1;
+  return `<div class="panel ${kind}${isNew?' new':''}"><div class="top"><div class="kind">${nc?'NC319 · NO CREW':kind==='fire'?'FIRE DISPATCH':'EMS DISPATCH'}</div>${c.priority?`<div class="pri">${esc(c.priority)}</div>`:''}
+    <div class="cd" data-cd><span>Dispatched ${esc(hm(disp))}</span><b>1:30</b></div></div>
+   <div class="mid"><div class="info">
+     <div class="nature">${esc(title(c.nature||c.code||'Call'))}</div>
+     ${c.place?`<div class="place">${esc(c.place)}</div>`:''}
+     <div><div class="addr">${esc(c.address||'Address pending')}</div>${c.apt?`<div class="apt">Apt ${esc(c.apt)}</div>`:''}</div>
+     <div><div class="lbl">Cross streets</div><div class="val">${esc(c.cross_streets||'-')}</div></div>
+     <div><div class="lbl">Municipality · Map</div><div class="val">${esc(TOWNS[c.mun]||c.mun||'-')}${c.map_page?' · '+esc(c.map_page):''}</div></div>
+     <div class="units"><div class="lbl">Our units</div>${ours.map(u=>`<span class="chip ours">${esc(u)}</span>`).join('')||'<span class="val">-</span>'}</div>
+     ${also.length?`<div class="units"><div class="lbl">${nc?'Covered by':'Also due'}</div>${also.map(u=>`<span class="chip also">${esc(u)}</span>`).join('')}</div>`:''}
+     ${pp?`<div class="pp"><b>PRE-PLAN${pp.place?' · '+esc(pp.place.toUpperCase()):''}</b>${esc(pp.notes||'')}</div>`:''}
+     ${!two&&c.additional_info&&!/NOT ON FILE/i.test(c.additional_info)?`<div><div class="lbl">Location notes</div><div class="notes">${esc(c.additional_info)}</div></div>`:''}
+     <div class="rsp" data-resp="${esc(c.incident)}">${respHtml(c.incident)}</div>
+     <div class="prior"><div class="lbl">Prior calls here · last 12 months</div>${pr.length?`<b>${pr.length}</b> prior call${pr.length===1?'':'s'}<small>${pr.slice(0,3).map(x=>esc(x.d.toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}))+' '+esc(title(x.what))).join(' · ')}</small>`:'None'}</div>
+   </div><div class="maps">${c.address?`<div class="map"><span class="tag">ROUTE FROM STATION</span><iframe class="fill" src="${routeUrl(c)}" title="Route"></iframe></div>${two?'':'<div class="map" id="sv"><span class="tag">STREET VIEW</span></div>'}`:''}</div></div></div>`;
+}
+function showRun(c){
+  const r=$('#run'),open=!r.classList.contains('hide')&&r.dataset.mode==='call';
+  runCalls=open?[...runCalls.filter(x=>x.incident!==c.incident),c].slice(-2):[c];
+  r.dataset.mode='call';
+  r.className=(runCalls.length>1?'two ':'')+'flash';
+  r.innerHTML=`<div class="runs">${runCalls.map(x=>panelHtml(x,x===c)).join('')}</div><div class="bar"><i id="runbar"></i></div>`;
+  r.classList.remove('hide');tone(c.run_screen==='fire'?'fire':'ems');runTimer(cfg.run||90,true);
+  const tk=++runToken;if(runCalls.length===1&&c.address)fillStreet(c,tk);
+}
+function closeRun(){stopSound();$('#run').classList.add('hide');$('#run').dataset.mode='';clearTimeout(runT);clearInterval(cdT);runCalls=[];
+  if(clearQ.length)setTimeout(nextClear,800)}
+// countdown: 1:30 by default, yellow with 1:00 left, red with 0:30 left, then back to rotation
+function runTimer(sec,countdown){
+  clearTimeout(runT);clearInterval(cdT);runEnd=Date.now()+sec*1000;
+  const b=$('#runbar');if(b){b.style.transition='none';b.style.width='100%';requestAnimationFrame(()=>{b.style.transition=`width ${sec}s linear`;b.style.width='0'})}
+  if(countdown){const tick=()=>{const left=Math.max(0,Math.ceil((runEnd-Date.now())/1000));
+      document.querySelectorAll('#run [data-cd]').forEach(e=>{e.querySelector('b').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+        e.classList.toggle('y',left<=60&&left>30);e.classList.toggle('r',left<=30)})};tick();cdT=setInterval(tick,250)}
+  runT=setTimeout(closeRun,sec*1000);
+}
+
+// ================= active calls banner (until the clear report) =================
+const activeCalls=()=>calls.filter(c=>c.run_screen&&!c.closed_at&&c.first_dispatch_email&&Date.now()-D(c.first_dispatch_email)<4*H);
+function renderActive(){
+  const L=activeCalls(),bar=$('#activebar');bar.classList.toggle('hide',!L.length);
+  bar.innerHTML=L.map(c=>{const st=(c.ems_units||[]).map(u=>{const a=ambs.find(x=>x.unit===u);return a&&a.incident===c.incident?u+' '+a.status:''}).filter(Boolean).join(' · ');
+    const mins=Math.round((Date.now()-D(c.first_dispatch_email))/6e4);
+    return `<button class="act ${c.run_screen}" data-inc="${esc(c.incident)}"><b>${isNC(c)?'NC319 · COVERED BY '+esc(ncCover(c).join(' ')):'ACTIVE '+(c.run_screen==='fire'?'FIRE':'EMS')}</b><span class="ad">${esc(title(c.nature||''))} · ${esc(c.address||'')}${c.mun?' · '+esc(TOWNS[c.mun]||c.mun):''}</span>${st?`<span class="st">${esc(st)}</span>`:''}<span class="st">${mins} min</span></button>${(L2=>L2.length?`<div class="actr">RESPONDING ${L2.map(r=>respChip(r,true)).join('')}</div>`:'')(respFor(c.incident))}`}).join('');
+  bar.querySelectorAll('.act').forEach(b=>b.onclick=()=>{const c=calls.find(x=>x.incident===b.dataset.inc);if(c)showRun(c)});
+}
+setInterval(()=>{renderActive();},60*1000);
+
+// ================= our ambulances (WebCAD, logged-on units only) =================
+function renderAmb(){
+  // Fred 2026-11-25: show only which 319-n units are logged on with the county (in service), not their call status.
+  // 319-1/2/3 green; 319-6x amber. Units on a call stay listed.
+  const num=u=>+u.split('-')[1];
+  const L=(ambs.length?ambs:DEMO?demoAmbs():[]).filter(a=>/^319-\d+$/.test(a.unit)).sort((p,q)=>num(p.unit)-num(q.unit)),box=$('#ambSide');
+  $('#side').classList.toggle('busy',L.length>=2);box.classList.toggle('hide',!lastLoad&&!DEMO);
+  const stale=!DEMO&&settings.webcad_last_sync&&Date.now()-D(settings.webcad_last_sync)>5*60e3;
+  box.classList.toggle('stale',!!stale);box.classList.toggle('alarm',!stale&&!L.length&&(!!lastLoad||DEMO));
+  if(stale){box.innerHTML='<h4>Ambulance Status</h4><div class="u none"><b>County status not updating</b></div>';return}
+  box.innerHTML=`<h4>Ambulance Status</h4>`+(L.map(a=>`<div class="u ${/^319-6\d$/.test(a.unit)?'amb6':'aok'}"><b>${esc(a.unit)}${rotTag(a.unit).replace('PRIMARY','PRI').replace('SECONDARY','2ND')}</b><span>In Service</span></div>`).join('')
+    ||'<div class="u none"><b>NO AMBULANCE IN SERVICE</b></div>');
+}
+
+// ================= unit available (clear report) =================
+const shownClears=new Set();let firstClear=true;const clearQ=[];
+function checkClears(){
+  for(const u of clears){const key=u.incident+'|'+u.unit;
+    if(firstClear||Date.now()-D(u.created_at)>6*60*1000){shownClears.add(key);continue}
+    if(!shownClears.has(key)){shownClears.add(key);clearQ.push(u)}}
+  firstClear=false;nextClear();
+}
+const hospName=code=>code?((settings.hospital_codes||{})[code]||code):'';
+function nextClear(){
+  const r=$('#run');if(!r.classList.contains('hide')||!clearQ.length)return; // never cover a dispatch or weather takeover
+  const u=clearQ.shift(),h=hospName(u.hospital_code);
+  r.dataset.mode='avail';r.className='avail';
+  r.innerHTML=`<div class="runs"><div class="panel"><div class="top"><div class="kind">UNIT AVAILABLE</div></div>
+    <div class="avbox"><div><div class="avu">${esc(u.unit)}</div><div class="avt">is now available${h?' from':''}</div>${h?`<div class="avh">${esc(h)}</div>`:''}
+    <div class="avs">${u.available_at?'Cleared '+esc(hm(D(u.available_at))):''}${u.incident?' · '+esc(u.incident):''}</div></div></div></div></div><div class="bar"><i id="runbar"></i></div>`;
+  r.classList.remove('hide');tone('clear');runTimer(20);
+}
+
+// ================= tones (placeholders until BAFC sound files are supplied) =================
+let ac=null;
+// Dispatch sounds supplied by Fred 2026-11-25: fire = Squad 51 tone then "Fire goes, go get 'em";
+// EMS = EMS dispatch tone then "Ambulance, ambulance". Generated tones below are the fallback.
+const SOUNDS={fire:['sounds/fire_tone.mp3','sounds/fire_voice.mp3?v=2'],ems:['sounds/ems_tone.mp3','sounds/ems_voice.mp3?v=2']};
+let playing=null,seqId=0;
+function stopSound(){seqId++;if(playing){playing.pause();playing=null}}
+function playSeq(list,fallback){
+  stopSound();const id=seqId;
+  let i=0;const next=()=>{if(id!==seqId||i>=list.length){if(id===seqId)playing=null;return}
+    const au=new Audio(list[i++]);au.volume=Math.min(1,Math.max(0,cfg.vol));playing=au;
+    au.onended=()=>setTimeout(next,250);
+    au.play().catch(e=>{console.warn('sound',e);playing=null;if(i===1)fallback()})};
+  next();
+}
+function tone(kind){if(SOUNDS[kind]){playSeq(SOUNDS[kind],()=>synthTone(kind));return}synthTone(kind)}
+function synthTone(kind){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const g=ac.createGain();g.gain.value=cfg.vol*0.35;g.connect(ac.destination);let t=ac.currentTime+.05;
+    const beep=(f,d,f2)=>{const o=ac.createOscillator();o.type='square';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.linearRampToValueAtTime(f2,t+d);o.connect(g);o.start(t);o.stop(t+d);t+=d+.03};
+    if(kind==='ems') for(let i=0;i<4;i++){beep(960,.35);beep(770,.35)}        // hi-lo
+    else if(kind==='fire') for(let i=0;i<3;i++){beep(500,.9,1400);t+=.15}      // rising
+    else if(kind==='clear'){beep(660,.25);beep(880,.4)}                          // unit available chime
+    else for(let i=0;i<3;i++){beep(1050,.18);beep(1050,.18);t+=.3}             // weather alert
+  }catch(e){console.warn('audio',e)}
+}
+
+// ================= keys, touch, screen ID, info (press S) =================
+let mouseT;document.addEventListener('mousemove',()=>{document.body.classList.add('mouse');clearTimeout(mouseT);mouseT=setTimeout(()=>document.body.classList.remove('mouse'),3000)});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='s'||e.key==='S')openInfo();if(e.key==='Escape'){$('#info').classList.add('hide');closeRun()}if(e.key==='ArrowRight'||(HOLD&&(e.key==='PageDown'||e.key===' '||e.key==='Enter')))showSlide(idx+1);if(e.key==='ArrowLeft'||(HOLD&&e.key==='PageUp'))showSlide(idx-1)});
+if(HOLD)$('#slides').addEventListener('click',e=>{if(e.target.closest('a,button,input,.act'))return;showSlide(idx+1)});
+let tx=null,ty=null;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;
+  if(!$('#run').classList.contains('hide')||!$('#info').classList.contains('hide'))return;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){showSlide(idx+(dx<0?1:-1));clearTimeout(rotT);if(!HOLD)rotT=setTimeout(()=>showSlide(idx+1),60000)}
+  else if(!HOLD){clearTimeout(rotT);rotT=setTimeout(()=>showSlide(idx+1),60000)}},{passive:true});
+function openInfo(){if(DEMO)return;
+  $('#iName').textContent=cfg.name+(cfg.screen?' ('+cfg.screen+')':'');
+  $('#iTxt').textContent=(me?'Signed in as '+me.name+'. ':'')+'Version '+VERSION+'. Slides, timing, volume, colors and tests are all set in admin, Screens tab.';
+  $('#info').classList.remove('hide')}
+$('#iClose').onclick=()=>$('#info').classList.add('hide');
+$('#iOut').onclick=()=>sb.auth.signOut();
+$('#iChange').onclick=()=>{$('#info').classList.add('hide');askScreen()};
+async function askScreen(){
+  try{const {data}=await sb.from('screens').select('id,name').order('id');$('#pList').innerHTML=(data||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}catch(e){}
+  $('#pId').value=cfg.screen||'';$('#pick').classList.remove('hide');$('#pId').focus()}
+$('#pf').addEventListener('submit',e=>{e.preventDefault();const id=$('#pId').value.trim().toLowerCase().replace(/[^a-z0-9-]/g,'');
+  if(!id){$('#pErr').textContent='Enter a screen name like bay.';return}
+  const first=!cfg.screen;cfg.screen=id;saveCfg();$('#pick').classList.add('hide');
+  if(first&&!booted)boot();else location.reload()});
+const sample=k=>(DEMO?null:calls.find(c=>c.run_screen===k))||(k==='fire'
+  ?{incident:'F0000000',run_screen:'fire',kind:'FIRE',nature:'FIRE ALARM',priority:'F3',place:'SAMPLE COMMERCIAL BUILDING',address:'2875 HUNTINGDON PIKE',cross_streets:'BUCK RD AND PAPER MILL RD',mun:'BRYA',map_page:'27-01',units:['E19-1','SD19-1','AC19-1','E19','E7','TW19'],fire_units:['E19-1','SD19-1'],ems_units:[],prior_events:'F2601111 03-14-2026 FIRE ALARM\nF2599999 11-02-2025 FIRE ALARM',first_dispatch_email:new Date().toISOString()}
+  :{incident:'E0000000',run_screen:'ems',kind:'EMS',nature:'FALL VICTIM',priority:'E2',address:'2950 PAPER MILL RD',cross_streets:'HUNTINGDON PIKE AND BUCK RD',mun:'BRYA',map_page:'27-01',units:['319-2','NC381'],ems_units:['319-2'],fire_units:[],prior_events:'E2604171 01-16-2026 FALL VICTIM',first_dispatch_email:new Date().toISOString()});
+// ================= tests (sent from admin > Screens) =================
+function simAlert(level){
+  const a={id:'sim'+Date.now(),sim:1,level,event:level==='warning'?'TEST: Severe Thunderstorm Warning':'TEST: Winter Storm Watch',headline:'Test sent from admin. Not a real alert.',ends:new Date(Date.now()+2*60e3).toISOString()};
+  wx.sim=[...(wx.sim||[]),a];renderAlertBar();$('#run').classList.add('hide');showWxAlert(a);
+  setTimeout(()=>{wx.sim=(wx.sim||[]).filter(x=>x.id!==a.id);renderAlertBar()},2*60e3);
+}
+const TESTS={
+  ems:()=>showRun({...sample('ems'),first_dispatch_email:new Date().toISOString()}),
+  fire:()=>showRun({...sample('fire'),first_dispatch_email:new Date().toISOString()}),
+  two:()=>{closeRun();const n=new Date().toISOString();showRun({...sample('ems'),first_dispatch_email:n});setTimeout(()=>showRun({...sample('fire'),first_dispatch_email:n}),1500)},
+  avail:()=>{closeRun();clearQ.push({incident:'E0000000',unit:'319-2',hospital_code:'AMH',available_at:new Date().toISOString()});nextClear()},
+  warn:()=>simAlert('warning'),watch:()=>simAlert('watch'),
+  tone:()=>{tone('ems');setTimeout(()=>tone('fire'),14000)},
+  night:()=>previewTheme('night'),day:()=>previewTheme('day'),
+  ident:()=>{$('#idName').textContent=cfg.name;$('#idId').textContent='Screen ID: '+cfg.screen+' · version '+VERSION;$('#ident').classList.remove('hide');setTimeout(()=>$('#ident').classList.add('hide'),15000)},
+  reload:()=>location.reload(),
+  resp:()=>{
+  const incs=[...new Set([...runCalls.map(c=>c.incident),...activeCalls().map(c=>c.incident)])];if(!incs.length){incs.push('E0000000');showRun({...sample('ems'),first_dispatch_email:new Date().toISOString()})}
+  const pool=members.filter(m=>m.ems_level||(m.fire_quals||[]).length).slice(0,8),plan=[[4,'station'],[9,'station'],[null,'scene'],[15,'station']];
+  plan.forEach(([eta,mode],i)=>setTimeout(()=>{incs.forEach((inc,j)=>{const m=pool[(i+j*2)%pool.length];if(!m)return;
+      resps=resps.filter(r=>!(r.incident===inc&&r.member_id===m.id));
+      resps.push({incident:inc,member_id:m.id,mode,eta_at:eta===null?null:new Date(Date.now()+eta*6e4).toISOString(),responded_at:new Date().toISOString()})});renderResp()},800+i*3000))}
+};
+$('#run').onclick=closeRun;
+let lastCmd=null;try{lastCmd=localStorage.getItem('bafcLastCmd')}catch(e){}
+function runCmd(c){if(!c||!c.id||c.id===lastCmd)return;lastCmd=c.id;try{localStorage.setItem('bafcLastCmd',c.id)}catch(e){}
+  if(Date.now()-D(c.at)>3*60e3||!TESTS[c.a])return; // ignore stale commands (TV was off)
+  if(!booted){setTimeout(()=>TESTS[c.a](),3000);return}TESTS[c.a]()}
+
+// ================= check-in: name, this screen's settings, test commands =================
+function applyScreen(r){if(!r)return;if(r.name)scrName=r.name;own=r.settings||r.own||{};resolveCfg();runCmd(r.cmd)}
+async function checkin(){
+  if(DEMO||!cfg.screen||!sb)return;
+  try{const {data,error}=await sb.rpc('screen_checkin',{p_id:cfg.screen,p_name:scrName||cfg.screen,p_version:VERSION,p_agent:navigator.userAgent});
+    if(error){console.warn('checkin',error.message);return}
+    if(data&&data.v===2)applyScreen(data);
+  }catch(e){console.warn('checkin',e)}
+}
+
+// ================= day / night =================
+let themePreview=null,themePreviewUntil=0;
+function applyTheme(){const h=new Date().getHours();let day=cfg.theme==='day'||(cfg.theme!=='night'&&h>=6&&h<18);
+  if(themePreview&&Date.now()<themePreviewUntil)day=themePreview==='day';document.body.classList.toggle('day',day)}
+function previewTheme(t){themePreview=t;themePreviewUntil=Date.now()+2*60e3;applyTheme();setTimeout(applyTheme,2*60e3+500)}
+
+// ================= boot =================
+function boot(){
+  $('#app').classList.remove('hide');
+  const go=()=>{$('#soundGate').classList.add('hide');try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}};
+  try{const probe=new (window.AudioContext||window.webkitAudioContext)();if(probe.state==='suspended'){$('#soundGate').classList.remove('hide');$('#soundGo').onclick=go}else{ac=probe}}catch(e){}
+  applyTheme();setInterval(applyTheme,60*1000);
+  Promise.all([load(),loadSheets()]).then(()=>{booted=true;showSlide(0)});loadWx();loadNews();setInterval(loadNews,30*60*1000);loadTurnout();setInterval(loadTurnout,15*60*1000);loadOps();setInterval(loadOps,15*60*1000);loadBdays();setInterval(loadBdays,30*60*1000);loadFb();setInterval(loadFb,10*60*1000);
+  setInterval(loadSheets,5*60*1000);
+  if(!DEMO){subscribe();setInterval(load,30*1000);checkin();setInterval(checkin,10*1000)}
+  renderAmb();renderActive();
+  setInterval(loadWx,10*60*1000);
+  setInterval(()=>renderSide(roster()),15*1000);
+  setInterval(()=>{if(lastLoad&&Date.now()-lastLoad>5*60*1000)showStale('No data update since '+hm(lastLoad)+'. Check internet.')},60*1000);
+  setTimeout(()=>location.reload(),6*H); // fresh start every 6 hours (keeps long-running screens healthy)
+  // self-update: when a newer display.html is published, reload (only while no run screen is up)
+  if(!DEMO)setInterval(async()=>{try{const t=await (await fetch('display.html?cb='+Date.now(),{cache:'no-store'})).text();const v=(t.match(/VERSION='([^']+)'/)||[])[1];
+    if(v&&v!==VERSION&&$('#run').classList.contains('hide'))location.reload()}catch(e){}},5*60*1000);
+}
+
+// ================= demo data =================
+function demoData(){
+  canCalls=true;const t=new Date(),iso=d=>new Date(d).toISOString();
+  members=[['Alex Morgan','Deputy Chief','Paramedic',['INT']],['Chris Bennett','Lieutenant','Paramedic',['INT']],['Jordan Price',null,'EMT',['INT','AO']],
+    ['Taylor Reed',null,'Paramedic',['INT','AO']],['Casey Wells',null,'EMT',['INT']],['Riley Hart',null,null,['INT','AO']],['Drew Foster',null,null,['EXT','AO']]]
+    .map(([name,title,ems,f],i)=>({id:'m'+i,name,title,ems_level:ems,fire_quals:f,is_officer:!!title}));
+  settings={lieutenants:{A:'Chris Bennett'},command_staff:['Alex Morgan'],minimum_staff:5,minimum_medics:2};
+  const sh=(n,g,k='shift')=>({id:n,source_key:n,eso_name:n,member_id:members.find(m=>m.name===n)?.id,grp:g,kind:k,start_at:iso(+t-4*H),end_at:iso(+t+8*H)});
+  eso=[sh('Alex Morgan','Supervisor'),sh('Chris Bennett','A Platoon'),sh('Jordan Price','A Platoon'),sh('Taylor Reed','A Platoon'),sh('Casey Wells','Power Shift')];
+  const tm=new Date(t);tm.setDate(tm.getDate()+1);tm.setHours(7,0,0,0);
+  const tsh=(n,g,h0=0,len=24)=>({id:'t'+n,source_key:'t'+n,eso_name:n,member_id:members.find(m=>m.name===n)?.id,grp:g,kind:'shift',start_at:iso(+tm+h0*H),end_at:iso(+tm+(h0+len)*H)});
+  eso.push(tsh('Taylor Reed','B Platoon'),tsh('Jordan Price','B Platoon'),tsh('Casey Wells','Power Shift',3,12),tsh('Alex Morgan','Supervisor',0,10));
+  vols=[{id:'v1',member_id:'m5',position:'AO',start_at:iso(+t-H),end_at:iso(+t+3*H)}];
+  unav=[{id:'u1',member_id:'m6',start_at:iso(+t-H),end_at:iso(+t+20*H)}];overrides=[];
+  calls=[{incident:'E2600001',run_screen:'ems',nature:'CARDIAC EMERGENCY',priority:'E2',place:'SAMPLE: BRYN ATHYN COLLEGE',address:'2895 COLLEGE DR',mun:'BRYA',units:['319-2','NC381'],ems_units:['319-2'],fire_units:[],first_dispatch_email:iso(+t-40*60e3),last_dispatch_email:iso(+t-40*60e3),closed_at:iso(+t-5*60e3)},
+    {incident:'F2600002',run_screen:'fire',nature:'FIRE ALARM',priority:'F3',place:'SAMPLE: BRYN ATHYN CATHEDRAL',address:'900 CATHEDRAL RD',mun:'BRYA',units:['E19','E19-1'],ems_units:[],fire_units:['E19-1'],first_dispatch_email:iso(+t-3*H),last_dispatch_email:iso(+t-3*H),closed_at:iso(+t-2*H)}];
+  calls[0].prior_events='E2604171 01-16-2026 CARDIAC EMERGENCY\nE2590001 08-02-2026 FALL VICTIM';
+  calls.push({incident:'E2600003',run_screen:'ems',nature:'BREATHING PROBLEMS',priority:'E1',address:'2950 PAPER MILL RD',mun:'BRYA',units:['319-3'],ems_units:['319-3'],fire_units:[],first_dispatch_email:iso(+t-14*60e3),last_dispatch_email:iso(+t-14*60e3),closed_at:null});
+  settings.hospital_codes={AMH:'Abington Hospital',HRH:'Holy Redeemer Hospital'};
+  const em=n=>iso(+t+n*6e4);
+  resps=[{incident:'E2600001',member_id:'m4',mode:'station',eta_at:em(3),responded_at:em(-2)},{incident:'E2600001',member_id:'m3',mode:'station',eta_at:em(9),responded_at:em(-1)},
+    {incident:'E2600001',member_id:'m1',mode:'scene',eta_at:null,responded_at:em(-1)},{incident:'E2600003',member_id:'m5',mode:'station',eta_at:em(6),responded_at:em(-3)},
+    {incident:'F2600002',member_id:'m6',mode:'station',eta_at:em(12),responded_at:em(-1)},{incident:'F2600002',member_id:'m2',mode:'scene',eta_at:null,responded_at:em(0)}];
+  dbAnn=[{kind:'Training',title:'Vehicle extrication drill',when_text:'Thursday 1900, apparatus bay',details:'SAMPLE: bring full PPE. New spreaders and cutters.',pinned:false},
+         {kind:'Notice',title:'SAMPLE: Bay door 2 sticking, use door 1',when_text:'',details:null,pinned:true}];
+  tagColors={'BOD Meeting':'#6d4cc2',Training:'#1f7a41','Town Hall':'#b8860b',Events:'#1d4e89'};
+  firstCheck=true;checkNewCalls();
+}
+function demoAmbs(){return [{unit:'319-2',status:'Available'},{unit:'319-3',status:'Transport',incident:'E2600003'},{unit:'319-62',status:'Acknowledged'}]}
+function demoPreplans(){return [{address:'900 CATHEDRAL RD',mun:'BRYA',place:'Bryn Athyn Cathedral (SAMPLE)',notes:'SAMPLE: Knox box at main entrance. FDC on east side. Hydrant at Cathedral Rd & Paper Mill Rd.'}]}
+function demoFb(){const h=36e5,n=Date.now(),pic=c=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="${c}"/><text x="400" y="260" font-size="48" fill="#fff" text-anchor="middle" font-family="Arial">Sample photo</text></svg>`);return [{id:'d1',message:'Thank you to everyone who came out to our open house this weekend! Our crews showed off the new engine, ran a hands-on CPR station and handed out smoke detectors to 40 families.\n\nSee you at the next one!',image:pic('#7a1f1f'),posted_at:new Date(n-5*h).toISOString()},{id:'d2',message:'Reminder: change your smoke detector batteries when you change your clocks.',image:pic('#1f3f7a'),posted_at:new Date(n-50*h).toISOString()},{id:'d3',message:'Congratulations to our newest EMTs on passing their state exam!',image:null,posted_at:new Date(n-120*h).toISOString()}]}
+function demoBdays(){const d=new Date().getDate();return [{name:'Morgan Hale',day:Math.max(1,d-3),status:'Volunteer',title:'Lieutenant'},{name:'Jane Sample',day:d,status:'Career',title:'FF/EMT'},{name:'Sam Example',day:Math.min(28,d+4),status:'Volunteer',title:null},{name:'Pat Placeholder',day:Math.min(28,d+9),status:'Career',title:'Paramedic'}]}
+function demoEvents(){const d=n=>{const x=new Date();x.setDate(x.getDate()+n);x.setHours(19,0,0,0);return x.toISOString()};
+  return [{title:'SAMPLE: Monthly Drill · Ladder Ops',tag:'Training',starts_at:d(1),location:'Station 19'},{title:'SAMPLE: Board of Directors',tag:'BOD Meeting',starts_at:d(3),location:'Meeting room'},{title:'SAMPLE: Career staff town hall',tag:'Town Hall',starts_at:d(5),location:'Day room'},{title:'SAMPLE: EMS Con Ed · Airway',tag:'Training',starts_at:d(6)},{title:'SAMPLE: Holiday party',tag:'Events',starts_at:d(9)}]}
+
+// ================= start =================
+if(DEMO){$('#demoTag').classList.remove('hide');demoData();boot()}
+else sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){location.reload();return}if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&!started){started=!!s;start(s)}});
+}
+</script>
+</body>
+</html>
