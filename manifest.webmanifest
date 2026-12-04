@@ -1,6 +1,6 @@
 {
-  "name": "BAFC Duty Board",
-  "short_name": "BAFC Duty",
+  "name": "BAFC Connect",
+  "short_name": "BAFC Connect",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

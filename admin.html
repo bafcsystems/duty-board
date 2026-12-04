@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>BAFC Admin</title>
+<title>BAFC Connect Admin</title>
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -79,7 +79,7 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
 </head>
 <body>
 <div class="wrap">
-  <div class="brand"><img src="logo.png" alt=""><div><h1>BAFC Admin</h1><p class="sub" id="sub" style="margin:2px 0 0">Duty board, messaging and station displays</p></div></div>
+  <div class="brand"><img src="logo.png" alt=""><div><h1>BAFC Connect Admin</h1><p class="sub" id="sub" style="margin:2px 0 0">On duty, messaging, calendars and station displays</p></div></div>
 
   <div class="card hide" id="login"><h2>Sign in</h2><form class="in" id="lf" novalidate>
     <label>Email<input type="email" id="lEmail" autocomplete="email"></label>
@@ -111,6 +111,12 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
         <div style="overflow:auto"><table class="matrix"><thead id="aHead"></thead><tbody id="aBody"></tbody></table></div>
         <div class="bar" style="margin-top:12px"><select id="aAdd"></select><button id="aAddBtn">Add to this list</button></div>
         <p class="err" id="aErr"></p>
+      </div></div>
+      <div class="card"><h2>Alerts, messaging and calendars <small>per person</small></h2><div class="in">
+        <p class="note" style="margin-top:0"><b>Call alerts</b> and <b>Messaging</b> are on for everyone unless switched off here. Call alerts off: no push or text alerts, but they still see calls on the board. Messaging off: they receive nothing (messages and reminders) and cannot send; they stay in their groups and are skipped while it is off. Members still choose their own email, text, push and quiet hours under My alerts.<br><b>Calendars</b>: Off, View or Edit on each Google calendar (Birthdays is never shared). Admins already manage every calendar. Changes are saved here; until the calendar sync is switched on, add or remove the share in Google Calendar yourself (the Sync column shows what still needs doing).<br><b>Outside agencies</b>: add them in Personnel with Type "Outside agency", one shared login per agency. They never appear on the roster or in staffing counts. "On duty now only" limits them to the current crew; the end date shuts their sign-in off after that day.</p>
+        <div class="bar"><input id="xFind" placeholder="Search name"><select id="xShow"><option value="all">Active members and agencies</option><option value="limited">Anyone with something switched off or a calendar</option><option value="agency">Outside agencies</option></select></div>
+        <div style="overflow:auto"><table class="matrix"><thead id="xHead"></thead><tbody id="xBody"></tbody></table></div>
+        <p class="err" id="xErr"></p>
       </div></div>
     </section>
 
@@ -381,7 +387,7 @@ function editPerson(p){
     <div class="g3"><label>Email (how they sign in)<input id="fEmail" type="email" value="${esc(p.email||'')}"></label><label>Title<input id="fTitle" value="${esc(p.title||'')}" placeholder="Lieutenant, Deputy Chief..."></label>
       <label>EMS level<select id="fEms">${sel(p.ems_level,[['','None'],['EMT','EMT'],['AEMT','AEMT'],['Paramedic','Paramedic'],['MD','MD']])}</select></label></div>
     <div class="g3"><label>Platoon<select id="fPlt">${sel(p.platoon,[['','Not set (learned from ESO)'],['A','A'],['B','B'],['C','C'],['D','D'],['None','No platoon (per diem, day staff)'],['Volunteer','Volunteer'],['Admin','Admin']])}</select></label>
-      <label>Type<select id="fType">${sel(p.member_type,[['Employee','Employee'],['Volunteer','Volunteer']])}</select></label><div></div></div>
+      <label>Type<select id="fType">${sel(p.member_type,[['Employee','Employee'],['Volunteer','Volunteer'],['Agency','Outside agency (shared login)']])}</select></label><div></div></div>
     <label>Fire qualifications</label><div class="ckrow">${QUALS.map(q=>`<label class="ck"><input type="checkbox" data-q="${esc(q)}"${(p.fire_quals||[]).includes(q)?' checked':''}> ${esc(q)}</label>`).join('')}</div>
     <div class="ckrow"><label class="ck"><input type="checkbox" id="fOff"${p.is_officer?' checked':''}> Officer (listed as a Lieutenant/officer on the board)</label>
       <label class="ck"><input type="checkbox" id="fScreen"${p.is_screen?' checked':''}> Station TV sign-in account (never shown as a person)</label>
@@ -406,7 +412,36 @@ function editPerson(p){
 // =====================================================================
 // ACCESS
 // =====================================================================
-loaders.access=async()=>{if(!people.length)await loadPeople();renderAccess()};
+loaders.access=async()=>{if(!people.length)await loadPeople();renderAccess();loadAccessFlags()};
+// ---------- per-person alerts, messaging and calendars (sql/36) ----------
+const CALS=['Training','Meetings','Events','COPE','Inspections'];
+let acc=[];
+async function loadAccessFlags(){const {data,error}=await sb.rpc('admin_access_list');if(error){$('#xBody').innerHTML=`<tr><td class="err">${esc(error.message)}</td></tr>`;return}acc=data||[];renderFlags()}
+function renderFlags(){
+  $('#xHead').innerHTML=`<tr><th>Member</th><th>Call alerts</th><th>Messaging</th>${CALS.map(c=>`<th>${c}</th>`).join('')}<th>Agency: on duty now only</th><th>Access ends</th></tr>`;
+  const q=$('#xFind').value.trim().toLowerCase(),show=$('#xShow').value;
+  const L=acc.filter(p=>p.active&&!p.is_screen&&(!q||p.name.toLowerCase().includes(q))&&(show!=='agency'||p.member_type==='Agency')
+    &&(show!=='limited'||!p.alerts_on||!p.messaging_on||p.onduty_only||p.access_expires||Object.values(p.calendars||{}).some(c=>c.level!=='off')));
+  const sw=(p,k,lab)=>`<input type="checkbox" data-x="${k}" data-m="${p.id}"${p[k]?' checked':''} aria-label="${lab} for ${esc(p.name)}">`;
+  const cal=(p,c)=>{if(p.is_admin)return'<span class="note">Admin</span>';const v=(p.calendars||{})[c]||{level:'off'};
+    const need=v.level!==(v.synced||'off');
+    return `<select data-c="${c}" data-m="${p.id}" aria-label="${c} calendar for ${esc(p.name)}">${['off','view','edit'].map(o=>`<option value="${o}"${v.level===o?' selected':''}>${o[0].toUpperCase()+o.slice(1)}</option>`).join('')}</select>`+
+      (v.error?`<div class="err" style="font-size:12px">${esc(v.error)}</div>`:need?`<div class="note" style="font-size:12px">Not in Google yet</div>`:'')};
+  $('#xBody').innerHTML=L.map(p=>`<tr><td><b>${esc(p.name)}</b><div class="note">${p.member_type==='Agency'?'Outside agency':esc(p.title||p.member_type||'')}</div></td>
+    <td>${sw(p,'alerts_on','Call alerts')}</td><td>${sw(p,'messaging_on','Messaging')}</td>${CALS.map(c=>`<td>${cal(p,c)}</td>`).join('')}
+    <td>${p.member_type==='Agency'?sw(p,'onduty_only','On duty now only'):'<span class="note">n/a</span>'}</td>
+    <td><input type="date" data-e="${p.id}" value="${p.access_expires||''}" style="min-width:140px" aria-label="Access ends for ${esc(p.name)}"></td></tr>`).join('')||'<tr><td colspan="10" class="note">No one matches.</td></tr>';
+}
+async function saveFlag(id,patch,el){$('#xErr').textContent='';if(el)el.disabled=true;
+  const {error}=await sb.rpc('admin_access_save',{p_member:id,p:patch});if(el)el.disabled=false;
+  if(error){flash($('#xErr'),error.message);await loadAccessFlags();return}
+  loaded.activity=0;await loadAccessFlags();flash($('#xErr'),'Saved for '+(acc.find(x=>x.id===id)||{}).name+'.',true)}
+$('#xBody').addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.x)return saveFlag(t.dataset.m,{[t.dataset.x]:t.checked},t);
+  if(t.dataset.c)return saveFlag(t.dataset.m,{calendars:{[t.dataset.c]:t.value}},t);
+  if(t.dataset.e)return saveFlag(t.dataset.e,{access_expires:t.value},t)});
+$('#xFind').oninput=renderFlags;$('#xShow').onchange=renderFlags;
+
 const shown=new Set();
 function renderAccess(){
   $('#roleHelp').innerHTML=ROLES.map(r=>`<span><b>${esc(r[1])}</b>: ${esc(r[2])}</span>`).join('');

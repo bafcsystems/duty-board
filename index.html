@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
-<title>BAFC On Duty</title>
+<title>BAFC Connect</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -106,7 +106,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
 </head>
 <body>
 <div class="wrap">
-  <div class="brandhd"><img src="logo.png" alt="Fetters Mill Fire Rescue" class="brandlogo"><h1>Bryn Athyn Fire Company On Duty</h1></div>
+  <div class="brandhd"><img src="logo.png" alt="Fetters Mill Fire Rescue" class="brandlogo"><h1>BAFC Connect</h1></div>
   <p class="sub" id="sub">Members only. Sign in with the email the company has on file.</p>
   <div class="offline hide" id="offline" role="status"></div>
 
@@ -129,6 +129,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
     <div class="tabs" role="group" aria-label="View">
       <button type="button" data-v="now" aria-pressed="true">On duty now</button>
       <button type="button" data-v="next">Next 24 hours</button>
+      <button type="button" data-v="up">Upcoming</button>
       <button type="button" data-v="msgs">Messages<span class="cnt hide" id="unread"></span></button>
       <button type="button" class="act2 sp" id="addBtn">Add myself</button>
       <button type="button" class="act" id="unBtn">Report unavailability</button>
@@ -145,6 +146,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
       <div class="acts"><button type="button" id="cancel">Cancel</button><button type="submit" class="go" id="fGo">Submit</button></div>
     </form>
     <div id="list"><div class="msg">Loading…</div></div>
+    <div id="up" class="hide"></div>
     <div id="msgs" class="hide">
       <div class="subtabs" role="group" aria-label="Messages">
         <button type="button" data-m="inbox" aria-pressed="true">Inbox</button>
@@ -260,7 +262,7 @@ async function start(session){
   if(!session){$('#sub').classList.remove('hide');$('#login').classList.remove('hide');$('#board').classList.add('hide');$('#who').textContent='';return}
   const email=(session.user.email||'').toLowerCase();
   const [{data,error},{data:myId}]=await Promise.all([sb.from('members').select(MEMBER_COLS).eq('active',true),sb.rpc('my_member_id')]);
-  members=(data||[]).filter(m=>!m.is_screen||m.id===myId);   // station TV accounts never listed as people
+  members=(data||[]).filter(m=>(!m.is_screen&&m.member_type!=='Agency')||m.id===myId);   // station TV accounts never listed as people
   me=members.find(m=>m.id===myId)||null;
   $('#login').classList.add('hide');
   if(error||!me){
@@ -275,7 +277,8 @@ async function start(session){
   $('#who').innerHTML=`Signed in as ${esc(me.name)}${me.is_officer?' (officer)':''} · <button class="lnk" id="out">Sign out</button>`;
   sb.rpc('my_roles').then(({data})=>{if((data||[]).length||me.is_officer){const o=$('#out');if(o&&!$('#admLink'))o.insertAdjacentHTML('beforebegin','<a id="admLink" href="admin.html" style="color:inherit">Admin</a> · ')}});
   $('#out').onclick=()=>sb.auth.signOut();
-  await load();subscribe();loadInbox();renewPush();
+  const {data:acc}=await sb.rpc('my_access');access=acc||{};applyAccess();
+  await load();subscribe();if(access.messaging_on!==false)loadInbox();renewPush();
   if(location.hash==='#messages')setView('msgs');
 }
 let started=false;
@@ -283,6 +286,18 @@ sb.auth.onAuthStateChange((ev,session)=>{
   if(ev==='SIGNED_OUT'){started=false;location.hash='';start(null);return}
   if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN'){if(!started||ev==='SIGNED_IN'){started=true;start(session)}}
 });
+
+// ---------- per-person access (sql/36) ----------
+let access={};
+function applyAccess(){
+  const od=!!access.onduty_only,msg=access.messaging_on!==false;
+  document.querySelectorAll('.tabs [data-v="next"],.tabs [data-v="up"]').forEach(b=>b.classList.toggle('hide',od));
+  document.querySelector('.tabs [data-v="msgs"]').classList.toggle('hide',od);
+  ['addBtn','unBtn'].forEach(id=>$('#'+id).classList.toggle('hide',od||access.member_type==='Agency'));
+  document.querySelectorAll('.subtabs [data-m="inbox"],.subtabs [data-m="new"],.subtabs [data-m="sent"]').forEach(b=>b.classList.toggle('hide',!msg));
+  if(!msg)mTab='prefs';
+  if(od)$('#srcNote').textContent='On-duty crew right now. This login shows the current crew only.';
+}
 
 // ---------- data ----------
 async function load(){
@@ -295,7 +310,7 @@ async function load(){
     sb.from('roster_overrides').select('*').is('restored_at',null),
     sb.from('members').select(MEMBER_COLS).eq('active',true)
   ]);
-  if(m.data) members=m.data.filter(x=>!x.is_screen||(me&&x.id===me.id));
+  if(m.data) members=m.data.filter(x=>(!x.is_screen&&x.member_type!=='Agency')||(me&&x.id===me.id));
   settings=Object.fromEntries((s.data||[]).map(r=>[r.key,r.value]));
   eso=e.data||[];unav=u.data||[];vols=v.data||[];overrides=o.data||[];
   lastPull=eso.reduce((a,r)=>!a||D(r.pulled_at)>a?D(r.pulled_at):a,null);
@@ -498,8 +513,31 @@ $('#f').addEventListener('submit',async e=>{
   $('#f').classList.remove('open');load();
 });
 function setView(v){view=v;document.querySelectorAll('.tabs [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
-  const m=v==='msgs';$('#msgs').classList.toggle('hide',!m);$('#list').classList.toggle('hide',m);$('.key').classList.toggle('hide',m);$('#srcNote').classList.toggle('hide',m);$('#addBtn').classList.toggle('hide',m);$('#unBtn').classList.toggle('hide',m);
-  if(m){$('#f').classList.remove('open');openMsgs()}else render()}
+  const m=v==='msgs',u=v==='up',o=m||u;$('#msgs').classList.toggle('hide',!m);$('#up').classList.toggle('hide',!u);$('#list').classList.toggle('hide',o);$('.key').classList.toggle('hide',o);$('#srcNote').classList.toggle('hide',o);
+  const noAdd=!!access.onduty_only||access.member_type==='Agency';$('#addBtn').classList.toggle('hide',o||noAdd);$('#unBtn').classList.toggle('hide',o||noAdd);
+  if(m){$('#f').classList.remove('open');openMsgs()}else if(u){$('#f').classList.remove('open');loadUpcoming()}else render()}
+
+// ---------- Upcoming (read-only, from the company Google calendars) ----------
+const TAGS={Training:'Training',Meetings:'Meetings','BOD Meeting':'Board meeting','Town Hall':'Town hall',Events:'Events'};
+let upFilter='all';
+async function loadUpcoming(){
+  const el=$('#up');el.innerHTML='<div class="msg">Loading…</div>';
+  const now=new Date(),to=new Date(+now+45*24*H);
+  const {data,error}=await sb.from('events').select('uid,title,starts_at,ends_at,all_day,location,tag').gt('ends_at',now.toISOString()).lt('starts_at',to.toISOString()).order('starts_at');
+  if(error){el.innerHTML=`<div class="msg err">Could not load events: ${esc(error.message)}</div>`;return}
+  const ev=(data||[]).filter(e=>!/^Training Test - /i.test(e.title||''));
+  const tags=[...new Set(ev.map(e=>e.tag||'Events'))];
+  let html=`<div class="subtabs" role="group" aria-label="Event type"><button type="button" data-t="all" aria-pressed="${upFilter==='all'}">All</button>${tags.map(t=>`<button type="button" data-t="${esc(t)}" aria-pressed="${upFilter===t}">${esc(TAGS[t]||t)}</button>`).join('')}</div>`;
+  const L=ev.filter(e=>upFilter==='all'||(e.tag||'Events')===upFilter);
+  let lastDay='';
+  html+=L.map(e=>{const s=D(e.starts_at),d=s.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+    const hd=d!==lastDay?`<h2>${esc(d)}</h2>`:'';lastDay=d;
+    const tm=e.all_day?'All day':fmt(s).split(' ')[0]+(e.ends_at?'–'+fmt(D(e.ends_at)).split(' ')[0]:'');
+    return hd+`<div class="row"><div></div><div><div class="nm" style="font-size:18px">${esc(e.title)}</div><div class="note" style="padding:0">${esc(tm)}${e.location?' · '+esc(e.location):''}</div></div><div class="st"><span class="b title">${esc(TAGS[e.tag]||e.tag||'Event')}</span></div></div>`}).join('')
+    ||'<div class="empty">Nothing on the calendar in the next 45 days.</div>';
+  el.innerHTML=html+'<p class="note">From the company Google calendars, next 45 days. Reminders follow your settings under Messages, My alerts.</p>';
+  el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{upFilter=b.dataset.t;loadUpcoming()});
+}
 document.querySelectorAll('.tabs [data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
 
 // ---------- messages ----------
@@ -638,6 +676,7 @@ async function loadPrefs(){
   $('#pQs').value=p.quiet_start||'';$('#pQe').value=p.quiet_end||'';
   ['pEms','pFire'].forEach(id=>$('#'+id).disabled=!p.dispatch_allowed);
   $('#pDispNote').textContent=p.dispatch_allowed?'Tap a dispatch alert to open the call page, with directions and an I\'m responding button.':'Dispatch alerts are being tested and will open to members soon.';
+  if(access.alerts_on===false){$('#pDispNote').textContent='Call alerts are turned off for your account by an admin. You can still see calls on the board.';['#pEms','#pFire'].forEach(x=>{$(x).checked=false;$(x).disabled=true})}
   pushStatus(p.push_devices||0);
 }
 $('#mPrefs').addEventListener('submit',async e=>{e.preventDefault();$('#pErr').textContent='';
@@ -688,7 +727,7 @@ $('#pushOn').addEventListener('click',async()=>{
 });
 $('#pQclear').addEventListener('click',()=>{$('#pQs').value='';$('#pQe').value=''});
 $('#pushTest').addEventListener('click',async()=>{
-  const {data,error}=await sb.rpc('send_message',{p_subject:'Test alert',p_body:'This is a test push alert from the BAFC duty board.',p_channels:['push'],p_urgent:false,p_groups:[],p_members:[me.id],p_extra_label:[me.id],p_override_quiet:true});
+  const {data,error}=await sb.rpc('send_message',{p_subject:'Test alert',p_body:'This is a test push alert from BAFC Connect.',p_channels:['push'],p_urgent:false,p_groups:[],p_members:[me.id],p_extra_label:[me.id],p_override_quiet:true});
   if(error){$('#pushState').textContent=error.message;return}await sb.functions.invoke('send-messages',{body:{}});$('#pushState').textContent='Test sent. It should arrive in a few seconds.'});
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='open-messages')setView('msgs')});
 }
