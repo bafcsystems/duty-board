@@ -498,7 +498,7 @@ const TOWNS={BRYA:'Bryn Athyn',LMOR:'Lower Moreland Township',UMOR:'Upper Morela
 const DEMO=new URLSearchParams(location.search).has('demo');
 const HOLD=new URLSearchParams(location.search).has('hold'); // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-04b';
+const VERSION='2026-12-07a';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -901,7 +901,7 @@ function trainNow(now=new Date()){const L=events.filter(e=>e.tag==='Training').m
 function slideHtml(k){
   if(k==='roster'||k==='tomorrow'){
     const tw=k==='tomorrow'?tomorrowWin():null,R=tw?roster(tw[0],tw[1]):roster();
-    const span=s=>tw?`${hm(s.start)}–${hm(s.end)}${s.start.getDate()!==tw[0].getDate()?' '+s.start.toLocaleDateString('en-US',{weekday:'short'}):''}`:'';
+    const ref=tw?tw[0]:new Date(),span=s=>s.start&&s.end?`${hm(s.start)}–${hm(s.end)}${s.start.getDate()!==ref.getDate()?' '+s.start.toLocaleDateString('en-US',{weekday:'short'}):''}`:''; // Fred 12/7: hours on today's On Duty too
     const card=(s,cls,st)=>`<div class="card ${cls||''}"><div class="av">${esc(ini(s.name))}</div><div><div class="nm">${esc(s.name)}</div><div class="bd">${badges(s.name,s.position)}</div>${st?`<div class="sub2">${esc(st)}</div>`:''}</div></div>`;
     const sec=(h,l,cls)=>l.length?`<div class="sec">${esc(h)}</div>`+l.map(s=>card(s,cls,span(s))).join(''):'';
     let b=sec('Command Staff',R.cmd,'cmd')+sec('Lieutenant',R.lts,'lt')+sec(tw?'Crew':'On Duty',R.rest)+sec('Supervisor',R.sup)+sec('Power Shift',R.ps)+sec('Volunteers',R.vl,'vol')+sec('Special Event',R.ev);
