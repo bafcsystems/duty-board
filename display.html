@@ -334,6 +334,20 @@ body.day .tcol.ems{background:linear-gradient(180deg,#dce8f7 0%,#fff 55%)}body.d
 .amb.alarm .u.none b{font-size:3vh;line-height:1.1;text-align:center}
 @keyframes ambpulse{0%,100%{box-shadow:0 0 0 0 #ff525299}50%{box-shadow:0 0 0 .8vh #ff525200}}
 .amb.stale .u.none,body.day .amb.stale .u.none{background:#f2b51a;color:#1a1300}
+/* No ambulance in service (Fred 2026-12-10): red banner + pulsing frame on every slide after a 2-minute grace,
+   full-screen takeover with alarm when it starts and every 10 minutes; amber banner when county status is unknown */
+#noamb{position:fixed;left:0;right:0;top:0;height:10.5vh;z-index:45;display:flex;align-items:center;gap:1.6vw;padding:0 2.2vw;color:#fff;animation:nablink 1.6s infinite}
+#noamb .ic{font-size:6vh;line-height:1}#noamb .t{font:700 6.2vh/1 "Barlow Condensed";letter-spacing:.03em}
+#noamb .s{font:600 2.3vh/1.25 Barlow,sans-serif;margin-top:.4vh}#noamb .tm{margin-left:auto;font:700 6.2vh/1 "Barlow Condensed";font-variant-numeric:tabular-nums}
+#noamb.unknown{background:#f2b51a;color:#1a1300;animation:none}
+#noframe{position:fixed;inset:0;z-index:44;pointer-events:none;animation:naframe 1.6s infinite}
+body.noamb #app{height:89.5vh;margin-top:10.5vh}body.noamb.red #main{opacity:.6}
+@keyframes nablink{0%,100%{background:#a32d2d}50%{background:#e24b4a}}
+@keyframes naframe{0%,100%{box-shadow:inset 0 0 0 1.5vh #e24b4a}50%{box-shadow:inset 0 0 0 1.5vh #791f1f}}
+#run.noamb{animation:nablink 1.6s infinite;color:#fff}
+#run.noamb .nabig{display:grid;place-content:center;justify-items:center;text-align:center;gap:2vh;padding:4vh}
+#run.noamb .ic{font-size:14vh;line-height:1}#run.noamb .t{font:700 15vh/.95 "Barlow Condensed";letter-spacing:.02em}
+#run.noamb .s{font:600 3.6vh Barlow,sans-serif}#run.noamb .a{font:700 3.2vh Barlow,sans-serif;background:#501313;padding:1.2vh 2vw;border-radius:1vh}
 #run .top{display:flex;align-items:center;gap:2vw;padding:2vh 2.5vw;color:#fff}
 .panel.ems .top{background:var(--blue)}.panel.fire .top{background:var(--red)}
 #run .kind{font:700 8vh/1 "Barlow Condensed";letter-spacing:.04em}
@@ -451,6 +465,7 @@ body.day .box input,body.day .box select{background:#fff;border-color:#9aa6b2}
 
 <div id="run" class="hide"></div>
 <div id="stale" class="hide"></div>
+<div id="noframe" class="hide"></div><div id="noamb" class="hide"></div>
 
 <!-- sign in -->
 <div class="overlay hide" id="login"><form class="box" id="lf" novalidate>
@@ -498,7 +513,7 @@ const TOWNS={BRYA:'Bryn Athyn',LMOR:'Lower Moreland Township',UMOR:'Upper Morela
 const DEMO=new URLSearchParams(location.search).has('demo');
 const HOLD=new URLSearchParams(location.search).has('hold'); // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-07a';
+const VERSION='2026-12-10a';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -539,7 +554,7 @@ function resolveCfg(){const d=(settings&&settings.display_defaults)||{},o=own||{
 
 const sb=DEMO?null:window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 let resps=[];let me=null,members=[],settings={},eso=[],unav=[],vols=[],overrides=[],calls=[],canCalls=false,canManage=false,lastLoad=null;
-let fbPosts=[],bdays=[],ambs=[],clears=[],preplans=[],events=[],dbAnn=[],dbApp=[],tagColors={};
+let gaps=[];let fbPosts=[],bdays=[],ambs=[],clears=[],preplans=[],events=[],dbAnn=[],dbApp=[],tagColors={};
 
 // ================= sign in =================
 let pendingEmail='';
@@ -588,7 +603,8 @@ async function load(){
   if(c&&c.data){calls=c.data;checkNewCalls()}
   if(uc&&uc.data){clears=uc.data;checkClears()}
   if(rs&&rs.data){resps=rs.data;renderResp()}
-  lastLoad=new Date();showStale('');renderAll();renderActive();renderAmb();renderAlertBar();
+  const gq=await sb.from('amb_gaps').select('*').is('ended_at',null);if(!gq.error)gaps=gq.data||[];
+  lastLoad=new Date();showStale('');renderAll();renderActive();renderAmb();renderAlertBar();renderNoAmb();
 }
 // Fred 11/28: every stat on the display is rolling year to date (Jan 1 to now)
 const ytdFrom=()=>new Date(new Date().getFullYear(),0,1).toISOString();
@@ -675,7 +691,7 @@ function opsHtml(){
 }
 function subscribe(){
   const ch=sb.channel('display');let t;const re=()=>{clearTimeout(t);t=setTimeout(load,500)};
-  ['eso_shifts','unavailability','volunteer_shifts','roster_overrides','settings','calls','unit_clears','unit_status','events','preplans','responses','announcements','apparatus'].forEach(x=>ch.on('postgres_changes',{event:'*',schema:'public',table:x},re));
+  ['eso_shifts','unavailability','volunteer_shifts','roster_overrides','settings','calls','unit_clears','unit_status','events','preplans','responses','announcements','apparatus','amb_gaps'].forEach(x=>ch.on('postgres_changes',{event:'*',schema:'public',table:x},re));
   if(cfg.screen)ch.on('postgres_changes',{event:'*',schema:'public',table:'screens',filter:'id=eq.'+cfg.screen},p=>{if(p.new&&p.new.id)applyScreen(p.new)});
   ch.subscribe();
 }
@@ -1143,11 +1159,51 @@ function renderAmb(){
   const num=u=>+u.split('-')[1];
   const L=(ambs.length?ambs:DEMO?demoAmbs():[]).filter(a=>/^319-\d+$/.test(a.unit)).sort((p,q)=>num(p.unit)-num(q.unit)),box=$('#ambSide');
   $('#side').classList.toggle('busy',L.length>=2);box.classList.toggle('hide',!lastLoad&&!DEMO);
-  const stale=!DEMO&&settings.webcad_last_sync&&Date.now()-D(settings.webcad_last_sync)>5*60e3;
+  const stale=!DEMO&&settings.webcad_last_sync&&Date.now()-D(settings.webcad_last_sync)>3*60e3;
   box.classList.toggle('stale',!!stale);box.classList.toggle('alarm',!stale&&!L.length&&(!!lastLoad||DEMO));
   if(stale){box.innerHTML='<h4>Ambulance Status</h4><div class="u none"><b>County status not updating</b></div>';return}
   box.innerHTML=`<h4>Ambulance Status</h4>`+(L.map(a=>`<div class="u ${/^319-6\d$/.test(a.unit)?'amb6':'aok'}"><b>${esc(a.unit)}${rotTag(a.unit).replace('PRIMARY','PRI').replace('SECONDARY','2ND')}</b><span>In Service</span></div>`).join('')
     ||'<div class="u none"><b>NO AMBULANCE IN SERVICE</b></div>');
+}
+
+// ================= no ambulance in service (Fred 2026-12-10) =================
+// 319-6x count as in service. 2-minute grace, then red banner + frame on every slide and a 15-second
+// full-screen takeover with the alarm when it starts and every 10 minutes (no night limit). A dispatch
+// always takes over the screen first. Officers can silence the alarm/takeover for 30 min; the banner stays.
+const NA_GRACE=2*60e3,NA_EVERY=10*60e3,NA_SHOW=15;let naLast=null,naSeen=null;
+const durTxt=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+function naState(){
+  if(settings.noamb_test_until&&D(settings.noamb_test_until)>Date.now()){
+    if(!naState.t0||Date.now()-naState.t0>120e3)naState.t0=Date.now();return{mode:'none',since:new Date(naState.t0-4*60e3),test:true,id:'test'+naState.t0}}
+  if(DEMO||!lastLoad)return null;
+  if(!settings.webcad_last_sync||Date.now()-D(settings.webcad_last_sync)>3*60e3)
+    return{mode:'unknown',since:settings.webcad_last_sync?D(settings.webcad_last_sync):null};
+  if(ambs.some(a=>/^319-\d+$/.test(a.unit))){naSeen=null;return null}
+  const g=gaps.find(x=>x.kind==='none'&&!x.ended_at),since=g?D(g.started_at):(naSeen=naSeen||new Date());
+  if(Date.now()-since<NA_GRACE)return null;
+  return{mode:'none',since,id:g?'g'+g.id:'local'};
+}
+function renderNoAmb(){
+  const s=naState(),b=$('#noamb'),f=$('#noframe');
+  document.body.classList.toggle('noamb',!!s);document.body.classList.toggle('red',!!s&&s.mode==='none');
+  b.classList.toggle('hide',!s);f.classList.toggle('hide',!s||s.mode!=='none');
+  if(!s){naLast=null;if($('#run').dataset.mode==='noamb')closeRun();return}
+  b.classList.toggle('unknown',s.mode==='unknown');
+  const sil=!s.test&&settings.noamb_silence_until&&D(settings.noamb_silence_until)>Date.now();
+  b.innerHTML=s.mode==='unknown'
+    ?`<span class="ic">⚠</span><div><div class="t">AMBULANCE STATUS UNKNOWN</div><div class="s">County status not updating${s.since?' since '+esc(hm(s.since)):''} · check CAD or the radio for our ambulances</div></div>`
+    :`<span class="ic">⚠</span><div><div class="t">${s.test?'TEST · ':''}NO AMBULANCE IN SERVICE</div><div class="s">No 319 unit logged on with the county since ${esc(hm(s.since))} · EMS calls in our first due go to mutual aid${sil?' · alarm silenced until '+esc(hm(D(settings.noamb_silence_until))):''}</div></div><div class="tm">${durTxt(Date.now()-s.since)}</div>`;
+  if(s.mode!=='none'||sil)return;
+  const key=s.id+':'+Math.max(0,Math.floor((Date.now()-s.since-(s.test?4*60e3:NA_GRACE))/NA_EVERY));
+  const r=$('#run'),free=r.classList.contains('hide')||r.dataset.mode==='avail'||r.dataset.mode==='wx';
+  if(key!==naLast&&free){naLast=key;showNoAmb(s)}
+}
+function showNoAmb(s){
+  const r=$('#run');r.dataset.mode='noamb';r.className='noamb';
+  r.innerHTML=`<div class="nabig"><div class="ic">🚑</div><div class="t">${s.test?'TEST<br>':''}NO AMBULANCE<br>IN SERVICE</div>
+    <div class="s">No 319 unit logged on with the county since ${esc(hm(s.since))} (${Math.floor((Date.now()-s.since)/6e4)} min)</div>
+    <div class="a">Log on with the county as soon as a crew is available</div></div><div class="bar"><i id="runbar"></i></div>`;
+  r.classList.remove('hide');tone('noamb');runTimer(NA_SHOW);
 }
 
 // ================= unit available (clear report) =================
@@ -1173,7 +1229,8 @@ function nextClear(){
 let ac=null;
 // Dispatch sounds supplied by Fred 2026-11-25: fire = Squad 51 tone then "Fire goes, go get 'em";
 // EMS = EMS dispatch tone then "Ambulance, ambulance". Generated tones below are the fallback.
-const SOUNDS={fire:['sounds/fire_tone.mp3','sounds/fire_voice.mp3?v=2'],ems:['sounds/ems_tone.mp3','sounds/ems_voice.mp3?v=2']};
+const SOUNDS={fire:['sounds/fire_tone.mp3','sounds/fire_voice.mp3?v=2'],ems:['sounds/ems_tone.mp3','sounds/ems_voice.mp3?v=2'],
+  noamb:['sounds/noamb_alarm.mp3','sounds/noamb_alarm.mp3']};   // no ambulance in service: alarm played twice (Fred 12/10)
 let playing=null,seqId=0;
 function stopSound(){seqId++;if(playing){playing.pause();playing=null}}
 function playSeq(list,fallback){
@@ -1192,6 +1249,7 @@ function synthTone(kind){
     if(kind==='ems') for(let i=0;i<4;i++){beep(960,.35);beep(770,.35)}        // hi-lo
     else if(kind==='fire') for(let i=0;i<3;i++){beep(500,.9,1400);t+=.15}      // rising
     else if(kind==='clear'){beep(660,.25);beep(880,.4)}                          // unit available chime
+    else if(kind==='noamb') for(let i=0;i<6;i++){beep(500,.4,1400);beep(1150,.2);beep(800,.2)}   // no ambulance alarm
     else for(let i=0;i<3;i++){beep(1050,.18);beep(1050,.18);t+=.3}             // weather alert
   }catch(e){console.warn('audio',e)}
 }
@@ -1277,7 +1335,7 @@ function boot(){
   Promise.all([load(),loadSheets()]).then(()=>{booted=true;showSlide(0)});loadWx();loadNews();setInterval(loadNews,30*60*1000);loadTurnout();setInterval(loadTurnout,15*60*1000);loadOps();setInterval(loadOps,15*60*1000);loadBdays();setInterval(loadBdays,30*60*1000);loadFb();setInterval(loadFb,10*60*1000);
   setInterval(loadSheets,5*60*1000);
   if(!DEMO){subscribe();setInterval(load,30*1000);checkin();setInterval(checkin,10*1000)}
-  renderAmb();renderActive();
+  renderAmb();renderActive();setInterval(renderNoAmb,1000);
   setInterval(loadWx,10*60*1000);
   setInterval(()=>renderSide(roster()),15*1000);
   setInterval(()=>{if(lastLoad&&Date.now()-lastLoad>5*60*1000)showStale('No data update since '+hm(lastLoad)+'. Check internet.')},60*1000);

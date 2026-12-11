@@ -201,6 +201,13 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
       <div class="card" id="zoomCard"><h2>Board meeting Zoom link</h2><div class="in">
         <label>Full Zoom join link (with passcode). Shown only to signed-in screens and members: the BOD slide draws its QR code from it.<input id="zoomTxt" type="url" placeholder="https://zoom.us/j/..."></label>
         <div class="acts"><button class="go" id="zoomSave">Save link</button><span class="err" id="zoomErr"></span></div></div></div>
+      <div class="card" id="naCard"><h2>No ambulance in service alert</h2><div class="in">
+        <p class="note">When no 319 unit (319-6x included) is logged on with the county for 2 minutes, every screen shows a red banner and frame, and a full-screen alarm when it starts and every 10 minutes. Pushes ignore quiet hours. If county status stops updating for 3 minutes, screens show "status unknown" and the first list gets a push.</p>
+        <div id="naState" class="note"></div>
+        <div style="overflow:auto;max-height:320px;border:1px solid #ddd;border-radius:8px"><table><thead><tr><th>Member</th><th>Push at 2 min, status unknown, all clear</th><th>Escalation at 10 min</th></tr></thead><tbody id="naBody"></tbody></table></div>
+        <div class="acts"><button class="go" id="naSave">Save recipients</button><button id="naSil">Silence alarm 30 min</button><button id="naUnsil">Turn alarm back on</button><button id="naTest">Test (screens 60 s, push to me)</button><span class="err" id="naErr"></span></div>
+        <h3 style="margin-top:14px">Time with no ambulance in service</h3><div id="naLog" class="note">Loading…</div>
+      </div></div>
     </section>
 
     <!-- ============ PRE-PLANS ============ -->
@@ -558,7 +565,7 @@ function editEvent(e){const p=e.plan||{};
 // =====================================================================
 // SCREENS + HOSPITAL CODES
 // =====================================================================
-loaders.screens=()=>{loadScreens();loadHosp();loadZoom();loadSlides();loadDefaults();setInterval(loadScreens,60e3)};
+loaders.screens=()=>{loadScreens();loadHosp();loadZoom();loadNoAmb();loadSlides();loadDefaults();setInterval(loadScreens,60e3)};
 // Test call (sql/14)
 async function testCall(kind){
   const only=$('#tcOnlyMe').checked;
@@ -633,6 +640,30 @@ $('#slSecs').onchange=()=>{const v=+$('#slSecs').value;slSecs=v>=5?Math.min(600,
 let slT=null;function slAuto(){$('#slErr').textContent='Saving…';clearTimeout(slT);slT=setTimeout(()=>$('#slSave').click(),700)}
 $('#slSave').onclick=async()=>{const {error}=await sb.from('settings').update({value:{order:slOrder,off:slOff,secs:slSecs?+slSecs:null,per:slPer},updated_at:new Date().toISOString()}).eq('key','display_slides');flash($('#slErr'),error?error.message:'Saved '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. Screens update within 30 seconds.',!error)};
 $('#slReset').onclick=()=>{slOrder=SL_DEF.map(x=>x[0]);slOff=[];drawSlides();slAuto()};
+// No ambulance in service alert (Fred 2026-12-10)
+async function loadNoAmb(){
+  if(!people.length)await loadPeople();
+  const {data:st}=await sb.from('settings').select('key,value').in('key',['noamb_notify','noamb_escalate','noamb_silence_until']);
+  const S=Object.fromEntries((st||[]).map(r=>[r.key,r.value])),N=new Set(S.noamb_notify||[]),E=new Set(S.noamb_escalate||[]);
+  const L=people.filter(p=>p.active!==false&&!p.is_screen).sort((a,b)=>(b.is_officer?1:0)-(a.is_officer?1:0)||String(a.name).localeCompare(b.name));
+  $('#naBody').innerHTML=L.map(p=>`<tr><td>${esc(p.name)}${p.is_officer?' <small>(officer)</small>':''}${p.push_devices?'':' <small style="color:#b00">(phone alerts off)</small>'}</td><td><input type="checkbox" data-n="${p.id}" ${N.has(p.id)?'checked':''}></td><td><input type="checkbox" data-e="${p.id}" ${E.has(p.id)?'checked':''}></td></tr>`).join('');
+  const sil=S.noamb_silence_until&&new Date(S.noamb_silence_until)>new Date();
+  $('#naState').textContent=sil?'Alarm silenced until '+new Date(S.noamb_silence_until).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false})+' (banner stays on).':'Alarm is on.';
+  const since=new Date(Date.now()-90*864e5).toISOString();
+  const {data:g,error}=await sb.from('amb_gaps').select('*').gte('started_at',since).order('started_at',{ascending:false}).limit(200);
+  if(error){$('#naLog').textContent=error.message;return}
+  const mins=x=>Math.max(0,((x.ended_at?new Date(x.ended_at):new Date())-new Date(x.started_at))/6e4);
+  const none=(g||[]).filter(x=>x.kind==='none'&&mins(x)>=2),byM={};
+  none.forEach(x=>{const k=new Date(x.started_at).toLocaleDateString('en-US',{year:'numeric',month:'long'});(byM[k]=byM[k]||{n:0,m:0}).n++;byM[k].m+=mins(x)});
+  const f=d=>new Date(d).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  $('#naLog').innerHTML=(Object.keys(byM).length?'<b>By month (gaps of 2 min or more):</b> '+Object.entries(byM).map(([k,v])=>`${esc(k)}: ${v.n} time${v.n===1?'':'s'}, ${Math.round(v.m)} min`).join(' · '):'No gaps of 2 minutes or more in the last 90 days.')
+    +((g||[]).length?'<br><br>'+(g||[]).slice(0,25).map(x=>`${x.kind==='none'?'No ambulance':'Status unknown'}: ${esc(f(x.started_at))} to ${x.ended_at?esc(f(x.ended_at)):'<b>now</b>'} (${Math.round(mins(x))} min)${x.units_back?' · back: '+esc(x.units_back):''}`).join('<br>'):'');
+}
+$('#naSave').onclick=async()=>{const n=$$('#naBody [data-n]').filter(c=>c.checked).map(c=>c.dataset.n),e=$$('#naBody [data-e]').filter(c=>c.checked).map(c=>c.dataset.e);
+  const {error}=await sb.rpc('noamb_set_recipients',{p_notify:n,p_escalate:e});flash($('#naErr'),error?error.message:'Saved: '+n.length+' at 2 min, '+e.length+' at 10 min.',!error)};
+$('#naSil').onclick=async()=>{const {error}=await sb.rpc('noamb_silence',{p_minutes:30});flash($('#naErr'),error?error.message:'Alarm silenced for 30 minutes. The banner stays on.',!error);loadNoAmb()};
+$('#naUnsil').onclick=async()=>{const {error}=await sb.rpc('noamb_silence',{p_minutes:0});flash($('#naErr'),error?error.message:'Alarm is back on.',!error);loadNoAmb()};
+$('#naTest').onclick=async()=>{const {error}=await sb.rpc('noamb_test');flash($('#naErr'),error?error.message:'Test running: screens show the alert for 60 seconds, and a test push is on its way to your phone.',!error)};
 async function loadZoom(){const {data}=await sb.from('settings').select('value').eq('key','bod_zoom').maybeSingle();$('#zoomTxt').value=data?.value||''}
 $('#zoomSave').onclick=async()=>{const v=$('#zoomTxt').value.trim();if(v&&!/^https:\/\/([a-z0-9-]+\.)?zoom\.us\//i.test(v)){flash($('#zoomErr'),'That is not a zoom.us link.',false);return}
   const {error}=await sb.from('settings').update({value:v,updated_at:new Date().toISOString()}).eq('key','bod_zoom');flash($('#zoomErr'),error?error.message:'Saved. Screens update within 30 seconds.',!error);loadZoom()};

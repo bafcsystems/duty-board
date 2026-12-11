@@ -17,6 +17,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--alt:light-dark(#f6f7f9,#1c2127);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--bar:#1b2026;--gold:#e8b33a}
 *{box-sizing:border-box;min-width:0}
 .offline{background:#7a5a10;color:#fff3d1;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-weight:600}.offline a{color:#fff}
+.noamb{background:#c62828;color:#fff;border-radius:8px;padding:12px 14px;margin:0 0 14px;font-weight:600;font-size:16px;animation:nab 1.6s infinite}.noamb.unk{background:#f2b51a;color:#1a1300;animation:none}.noamb button{margin-left:8px}.noamb .lnk{color:#fff;text-decoration:underline}
+@keyframes nab{0%,100%{background:#a32d2d}50%{background:#e24b4a}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:780px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,12px) 40px}
 h1{font:700 clamp(30px,5vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px;text-wrap:balance}
@@ -109,6 +111,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
   <div class="brandhd"><img src="logo.png" alt="Fetters Mill Fire Rescue" class="brandlogo"><h1>BAFC Connect</h1></div>
   <p class="sub" id="sub">Members only. Sign in with the email the company has on file.</p>
   <div class="offline hide" id="offline" role="status"></div>
+  <div class="noamb hide" id="noambBar" role="alert"></div>
 
   <!-- Sign in -->
   <div class="login hide" id="login">
@@ -275,7 +278,7 @@ async function start(session){
   $('#board').classList.remove('hide');
   $('#sub').textContent='';$('#sub').classList.add('hide');
   $('#who').innerHTML=`Signed in as ${esc(me.name)}${me.is_officer?' (officer)':''} · <button class="lnk" id="out">Sign out</button>`;
-  sb.rpc('my_roles').then(({data})=>{if((data||[]).length||me.is_officer){const o=$('#out');if(o&&!$('#admLink'))o.insertAdjacentHTML('beforebegin','<a id="admLink" href="admin.html" style="color:inherit">Admin</a> · ')}});
+  sb.rpc('my_roles').then(({data})=>{canSilence=(data||[]).includes('admin')||me.is_officer;checkNoAmb();if((data||[]).length||me.is_officer){const o=$('#out');if(o&&!$('#admLink'))o.insertAdjacentHTML('beforebegin','<a id="admLink" href="admin.html" style="color:inherit">Admin</a> · ')}});
   $('#out').onclick=()=>sb.auth.signOut();
   const {data:acc}=await sb.rpc('my_access');access=acc||{};applyAccess();
   await load();subscribe();if(access.messaging_on!==false)loadInbox();renewPush();
@@ -314,7 +317,7 @@ async function load(){
   settings=Object.fromEntries((s.data||[]).map(r=>[r.key,r.value]));
   eso=e.data||[];unav=u.data||[];vols=v.data||[];overrides=o.data||[];
   lastPull=eso.reduce((a,r)=>!a||D(r.pulled_at)>a?D(r.pulled_at):a,null);
-  loaded=true;render();checkScreens();
+  loaded=true;render();checkScreens();checkNoAmb();
 }
 // Officers: notice when a station display has not checked in for 5+ minutes
 async function checkScreens(){
@@ -324,12 +327,29 @@ async function checkScreens(){
   if(data?.length)el.innerHTML='⚠ Station display offline: '+data.map(x=>esc(x.name)+(x.last_seen?' (last seen '+esc(new Date(x.last_seen).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}))+')':'')).join(', ')+'. <a href="admin.html">Screens</a>';
 }
 setInterval(()=>{if(me)checkScreens()},2*60*1000);
+// No ambulance in service (Fred 2026-12-10): red bar for everyone; officers and admins can silence the station alarm 30 min
+let canSilence=false;
+async function checkNoAmb(){
+  if(!me)return;
+  const {data}=await sb.from('amb_gaps').select('*').is('ended_at',null);
+  const g=(data||[]).find(x=>x.kind==='none'&&Date.now()-D(x.started_at)>=2*60e3),u=(data||[]).find(x=>x.kind==='unknown');
+  const el=$('#noambBar');el.classList.toggle('hide',!g&&!u);el.classList.toggle('unk',!g&&!!u);
+  if(!g&&!u)return;
+  const t=d=>D(d).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const sil=settings.noamb_silence_until&&D(settings.noamb_silence_until)>Date.now();
+  el.innerHTML=g?`<b>NO AMBULANCE IN SERVICE</b> since ${esc(t(g.started_at))} (${Math.round((Date.now()-D(g.started_at))/6e4)} min)`
+      +(canSilence?(sil?` · station alarm silenced until ${esc(t(settings.noamb_silence_until))} <button class="lnk" id="naOn">Turn back on</button>`:` <button id="naSil">Silence station alarm 30 min</button>`):'')
+    :`<b>AMBULANCE STATUS UNKNOWN</b> · county status not updating since ${esc(t(u.started_at))}`;
+  const go=async m=>{const {error}=await sb.rpc('noamb_silence',{p_minutes:m});if(error)alert(error.message);else load()};
+  if($('#naSil'))$('#naSil').onclick=()=>go(30);if($('#naOn'))$('#naOn').onclick=()=>go(0);
+}
+setInterval(()=>{if(me)checkNoAmb()},30*1000);
 let tmr=null;const reload=()=>{clearTimeout(tmr);tmr=setTimeout(load,400)};
 let chan=null;
 function subscribe(){
   if(chan) sb.removeChannel(chan);
   chan=sb.channel('board');
-  ['eso_shifts','unavailability','volunteer_shifts','roster_overrides','settings','members'].forEach(t=>chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload));
+  ['eso_shifts','unavailability','volunteer_shifts','roster_overrides','settings','members','amb_gaps'].forEach(t=>chan.on('postgres_changes',{event:'*',schema:'public',table:t},reload));
   chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'message_deliveries'},()=>{clearTimeout(inboxT);inboxT=setTimeout(loadInbox,800)});
   chan.subscribe();
 }
