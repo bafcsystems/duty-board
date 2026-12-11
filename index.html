@@ -24,6 +24,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 h1{font:700 clamp(30px,5vw,44px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 4px;text-wrap:balance}
 .brandhd{display:flex;align-items:center;gap:clamp(10px,2vw,18px);margin-bottom:4px}.brandhd h1{margin:0}
 .brandlogo{width:clamp(64px,11vw,96px);height:auto;flex:none;filter:drop-shadow(0 2px 4px #0003)}
+.brandbanner{display:block;width:100%;max-width:720px;height:auto;border-radius:12px;box-shadow:0 2px 10px #0003}
+.srh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sub{color:var(--mute);margin:0 0 18px;font-size:15px}
 .board,.login{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 2px #0002,0 8px 24px #0001}
 .bar{background:var(--bar);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 14px}
@@ -108,7 +110,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
 </head>
 <body>
 <div class="wrap">
-  <div class="brandhd"><img src="logo.png" alt="Fetters Mill Fire Rescue" class="brandlogo"><h1>BAFC Connect</h1></div>
+  <div class="brandhd"><img src="connect-banner.jpg" alt="Bryn Athyn Fire Company Connect: Coordinated Operations, Notifications, Navigation and Emergency Communications Tool" class="brandbanner" width="1200" height="400"><h1 class="srh">BAFC Connect</h1></div>
   <p class="sub" id="sub">Members only. Sign in with the email the company has on file.</p>
   <div class="offline hide" id="offline" role="status"></div>
   <div class="noamb hide" id="noambBar" role="alert"></div>
