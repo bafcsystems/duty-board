@@ -78,7 +78,9 @@ const cat=t=>CAT.find(c=>c[0].test(t||''));
 
 const map=L.map('map',{zoomControl:true,preferCanvas:true}).setView(STATION,15);
 const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
-const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'});
+const sat=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
 const hyLayer=L.layerGroup().addTo(map),mkLayer=L.layerGroup().addTo(map);
 const rend=L.canvas({padding:.5});
 const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend'+(innerWidth<700?' hide':''));d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
