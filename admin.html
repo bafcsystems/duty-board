@@ -336,7 +336,7 @@ const SUPABASE_KEY='sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5';
 const TOWNS={BRYA:'Bryn Athyn',LMOR:'Lower Moreland Township',UMOR:'Upper Moreland Township',ABGN:'Abington Township',CHEL:'Cheltenham Township',UDUB:'Upper Dublin Township',HATB:'Hatboro',SHAM:'Upper Southampton Township',PHIL:'Philadelphia'};
 const ROLES=[['admin','Admin','Everything, including Personnel, Access and the activity log'],['message_admin','Message admin','No hourly message limit; manages message groups'],
   ['screen_manager','Screens','Station TVs, pre-plans, hospital codes'],['content_editor','Content','Announcements and apparatus status'],
-  ['calendar_admin','Calendar','Reminder rules and per-event reminders'],['call_viewer','Call details','Call pages and call details while dispatch alerts are limited']];
+  ['calendar_admin','Calendar','Reminder rules and per-event reminders'],['call_viewer','Call details','Call pages and call details while dispatch alerts are limited'],['preplan_editor','Pre-plan editor','Add and move hydrant and marker pins from the map on their phone']];
 const QUALS=['INT','EXT','AO','FF','Fire Police'];
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -360,7 +360,7 @@ $('#lBack').onclick=()=>{$('#sendActs').classList.remove('hide');$('#codeWrap').
 $('#lVerify').onclick=async()=>{const {error}=await sb.auth.verifyOtp({email:pending,token:$('#lCode').value.replace(/\D/g,''),type:'email'});if(error)$('#lErr').textContent='That code did not work.'};
 
 const TABS=[['people','Personnel',()=>can.admin],['access','Access',()=>can.admin],['announce','Announcements',()=>can.content],['apparatus','Apparatus',()=>can.content],
-  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.screens||isOfficer],['groups','Groups',()=>can.msg],
+  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.screens||isOfficer||roles.includes('preplan_editor')],['groups','Groups',()=>can.msg],
   ['reports','Reports',()=>can.admin||can.calls],['activity','Activity',()=>can.admin],['help','Checklists',()=>true]];
 const loaders={};let loaded={};
 function showTab(k){$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===k));$$('section[data-tab]').forEach(s=>s.classList.toggle('hide',s.dataset.tab!==k));

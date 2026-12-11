@@ -39,7 +39,14 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 .pp dt{font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-top:5px}.pp dd{margin:0}
 .pp button{margin-top:8px;font:600 14px Barlow,sans-serif;padding:8px 10px;border-radius:7px;border:0;color:#fff;background:var(--red);cursor:pointer}.pp button.back{background:var(--ok)}
 .oos{color:#fff;background:#59616b;border-radius:5px;padding:1px 6px;font-weight:700;font-size:12px}
-.legend.hide{display:none}.legend{background:#fffe;color:#16191d;padding:6px 8px;border-radius:7px;font:13px/1.5 Barlow,sans-serif;box-shadow:0 1px 4px #0004}
+.legend.hide{display:none}
+#ed{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 24px #0005;max-height:62vh;overflow:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+#ed h3{margin:0 0 4px;font:700 20px "Barlow Condensed",sans-serif}#ed .acc{font-weight:600}#ed .acc.good{color:var(--ok)}#ed .acc.poor{color:var(--red)}
+#ed label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-top:8px}#ed input,#ed select,#ed textarea{width:100%;font:16px Barlow,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:3px}
+#ed textarea{min-height:64px}#ed .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#ed .b{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#ed button{font:700 16px Barlow,sans-serif;min-height:48px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;flex:1}
+#ed button.go{background:var(--ok);border-color:var(--ok);color:#fff}#ed .hy{display:none}#ed.hyd .hy{display:block}
+#bAdd{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important}.legend{background:#fffe;color:#16191d;padding:6px 8px;border-radius:7px;font:13px/1.5 Barlow,sans-serif;box-shadow:0 1px 4px #0004}
 .legend span{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 </style>
 </head>
@@ -51,10 +58,24 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
   <button type="button" id="bSat">Satellite</button>
   <button type="button" id="bMe">My location</button>
   <button type="button" id="bKey">Key</button>
+  <button type="button" id="bAdd" class="hidden" style="display:none">+ Add pin</button>
   <form id="fS"><input type="search" id="q" placeholder="Go to address, hydrant number or marker" enterkeyhint="search"><button type="submit">Go</button></form>
 </div>
 <div id="map"></div>
 <div id="near"><div class="msg" id="st">Loading…</div></div>
+<div id="ed" style="display:none">
+  <h3 id="edT">Add a pin</h3>
+  <div id="edGps" class="acc">Finding your location…</div>
+  <div class="note" style="font-size:13px;color:var(--mute)">Stand next to it. Drag the red pin to fine-tune (Satellite helps), or tap the map to move it.</div>
+  <div class="b" style="margin-top:6px"><button type="button" id="edHere">Use my location again</button></div>
+  <label>What is it<select id="edType"></select></label>
+  <div class="two"><label>Name / number<input id="edLabel" placeholder="e.g. 47-191 or Bldg 3 FDC"></label><label class="hy">Status<select id="edStatus"><option value="in">In service</option><option value="out">Out of service</option></select></label></div>
+  <div class="two hy"><label>Flow (rate or test)<input id="edFlow"></label><label>Outlets / main / opens<input id="edDet"></label></div>
+  <label>Location description<input id="edLoc" placeholder="e.g. NE corner Buck Rd and Huntingdon Pike"></label>
+  <label>Notes for crews (no patient or resident health information)<textarea id="edNotes"></textarea></label>
+  <p class="err" id="edErr"></p>
+  <div class="b"><button type="button" id="edCancel">Cancel</button><button type="button" class="go" id="edSave">Save pin</button></div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -93,7 +114,7 @@ const ft=d=>d<1000?Math.round(d/10)*10+' ft':(d/5280).toFixed(2)+' mi';
 
 function popup(f){
   const dl=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:'';
-  const btn=canEdit?(f.status==='out'?`<button class="back" data-st="in" data-id="${f.id}">Back in service</button>`:`<button data-st="out" data-id="${f.id}">Mark out of service</button>`):'';
+  const btn=(canEdit&&f.kind==='hydrant'?(f.status==='out'?`<button class="back" data-st="in" data-id="${f.id}">Back in service</button> `:`<button data-st="out" data-id="${f.id}">Mark out of service</button> `):'')+(canAdd?`<button class="back" style="background:#1c4f8c" data-ed="${f.id}">Edit / move</button>`:'');
   return `<div class="pp"><b>${esc(f.label||f.type)}</b> ${f.status==='out'?'<span class="oos">OUT OF SERVICE</span>':''}<div>${esc(f.type)}${f.mun?' · '+esc(f.mun):''}</div><dl style="margin:0">
     ${dl('Out of service note',f.status==='out'?f.status_note:'')}${dl('Location',f.location)}${dl('Cross street',f.cross_street)}${dl('Flow',f.flow)}${dl('Details',f.details)}${dl('Notes',f.notes)}
     ${dl('Source',f.source+(f.verified_at?' · checked '+f.verified_at:''))}</dl>${btn}</div>`}
@@ -127,7 +148,8 @@ async function setStatus(id,st){
   if(error){alert(error.message);return}
   const f=F.find(x=>x.id===id);f.status=st;f.status_note=st==='out'?note:null;map.closePopup();draw();
 }
-map.on('popupopen',e=>e.popup.getElement().querySelectorAll('button[data-st]').forEach(b=>b.onclick=()=>setStatus(b.dataset.id,b.dataset.st)));
+map.on('popupopen',e=>{const el=e.popup.getElement();el.querySelectorAll('button[data-st]').forEach(b=>b.onclick=()=>setStatus(b.dataset.id,b.dataset.st));
+  el.querySelectorAll('button[data-ed]').forEach(b=>b.onclick=()=>edOpen(F.find(x=>x.id===b.dataset.ed)))});
 
 // Address lookup: shared cache first, then OpenStreetMap (Nominatim)
 const clean=a=>String(a||'').replace(/\s+/g,' ').replace(/^(\d+)\s+BLOCK\s+/i,'$1 ').replace(/\bAPT.*$/i,'').trim();
@@ -179,12 +201,56 @@ $('#fS').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!
   const p=await geocode(q,'');if(p){map.setView(p,18);if(!callPt)setTimeout(near,300)}else if(hit){map.setView([hit.lat,hit.lon],18);hit.m.openPopup()}else alert('Not found.')};
 map.on('moveend',()=>{if(!callPt&&!meMk)near()});
 
+
+// ---------- Field editing (Pre-plan editor key, sql/40) ----------
+const TYPES=[['hydrant','Hydrant'],['hydrant','Private hydrant'],['marker','Non-Hydrant Water Source'],['marker','Siamese Sprinkler Connection'],['marker','Standpipe Connection'],
+  ['marker','Sprinkler & Standpipe Connection'],['marker','Sprinkler Control Valve'],['marker','Sprinkler Valve Room'],['marker','Knox Box'],['marker','Locked Access Point'],
+  ['marker','Gas Shutoff Valve'],['marker','Electrical Panel Shutoff'],['marker','Main Electrical Room Location'],['marker','Fire Alarm Control Panel'],['marker','Solar Panel'],
+  ['marker','Staging Area'],['marker','Hazard'],['marker','Danger'],['marker','General Warning'],['marker','Other']];
+let canAdd=false,edPin=null,edF=null,edWatch=null,edAcc=null,edTimer=null;
+const kindOf=t=>(TYPES.find(x=>x[1]===t)||['marker'])[0];
+$('#edType').innerHTML='<optgroup label="Hydrants">'+TYPES.filter(t=>t[0]==='hydrant').map(t=>`<option>${esc(t[1])}</option>`).join('')+'</optgroup><optgroup label="Pre-plan markers">'+TYPES.filter(t=>t[0]==='marker').map(t=>`<option>${esc(t[1])}</option>`).join('')+'</optgroup>';
+const edKind=()=>$('#ed').classList.toggle('hyd',kindOf($('#edType').value)==='hydrant');
+$('#edType').onchange=edKind;
+function edPlace(ll){if(!edPin){edPin=L.marker(ll,{draggable:true,zIndexOffset:2000,icon:L.divIcon({className:'',html:'<div style="width:30px;height:30px;border-radius:50% 50% 50% 0;background:#d32f2f;border:3px solid #fff;transform:rotate(-45deg);box-shadow:0 2px 6px #0009"></div>',iconSize:[30,30],iconAnchor:[15,30]})}).addTo(map)}
+  else edPin.setLatLng(ll)}
+function edGps(){if(!navigator.geolocation){$('#edGps').textContent='This device cannot share its location. Tap the map to place the pin.';return}
+  if(edWatch!==null)navigator.geolocation.clearWatch(edWatch);clearTimeout(edTimer);$('#edGps').className='acc';$('#edGps').textContent='Finding your location…';
+  let best=null;edWatch=navigator.geolocation.watchPosition(p=>{if(best&&p.coords.accuracy>=best.coords.accuracy)return;best=p;edAcc=Math.round(p.coords.accuracy);
+      const ll=[p.coords.latitude,p.coords.longitude];edPlace(ll);map.setView(ll,Math.max(map.getZoom(),19));
+      $('#edGps').className='acc '+(edAcc<=10?'good':edAcc>25?'poor':'');$('#edGps').textContent=`Your location, accurate to about ${Math.round(edAcc*3.28)} ft`+(edAcc>25?'. Wait a moment or drag the pin to the right spot.':'.');
+      if(edAcc<=5){navigator.geolocation.clearWatch(edWatch);edWatch=null}},
+    e=>{$('#edGps').className='acc poor';$('#edGps').textContent='Location not available ('+e.message+'). Tap the map to place the pin.'},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  edTimer=setTimeout(()=>{if(edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}},30000)}
+function edOpen(f){edF=f||null;map.closePopup();$('#ed').style.display='block';$('#edErr').textContent='';edAcc=null;
+  $('#edT').textContent=f?'Edit '+(f.label||f.type):'Add a pin';$('#edSave').textContent=f?'Save changes':'Save pin';$('#edHere').textContent=f?'Move it to my location':'Use my location again';
+  $('#edType').value=f?f.type:'Hydrant';if(f&&!TYPES.some(t=>t[1]===f.type)){$('#edType').insertAdjacentHTML('beforeend',`<option>${esc(f.type)}</option>`);$('#edType').value=f.type}
+  $('#edLabel').value=f?.label||'';$('#edStatus').value=f?.status||'in';$('#edFlow').value=f?.flow||'';$('#edDet').value=f?.details||'';$('#edLoc').value=f?.location||'';$('#edNotes').value=f?.notes||'';edKind();
+  if(f){edPlace([f.lat,f.lon]);map.setView([f.lat,f.lon],19);$('#edGps').className='acc';$('#edGps').textContent='Drag the pin to move it, or use your location.'}else edGps()}
+function edClose(){$('#ed').style.display='none';if(edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}clearTimeout(edTimer);if(edPin){map.removeLayer(edPin);edPin=null}edF=null}
+$('#bAdd').onclick=()=>edOpen(null);
+$('#edHere').onclick=edGps;$('#edCancel').onclick=edClose;
+map.on('click',e=>{if($('#ed').style.display==='block'){if(edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}edPlace([e.latlng.lat,e.latlng.lng]);edAcc=null;$('#edGps').className='acc';$('#edGps').textContent='Pin placed by hand.'}});
+$('#edSave').onclick=async()=>{if(!edPin){$('#edErr').textContent='Place the pin first.';return}
+  const ll=edPin.getLatLng(),type=$('#edType').value,kind=kindOf(type),v=x=>$(x).value.trim()||null;
+  if(!edF){const near=F.filter(f=>f.kind===kind&&dist([ll.lat,ll.lng],[f.lat,f.lon])<33).sort((a,b)=>dist([ll.lat,ll.lng],[a.lat,a.lon])-dist([ll.lat,ll.lng],[b.lat,b.lon]))[0];
+    if(near&&!confirm(`There is already a ${near.type.toLowerCase()} ${Math.round(dist([ll.lat,ll.lng],[near.lat,near.lon]))} ft away (${near.label||'no number'}). Add this one anyway?`))return}
+  const row={kind,type,label:v('#edLabel'),status:kind==='hydrant'?$('#edStatus').value:'in',flow:kind==='hydrant'?v('#edFlow'):null,details:kind==='hydrant'?v('#edDet'):(edF?edF.details:null),
+    location:v('#edLoc'),notes:v('#edNotes'),lat:ll.lat,lon:ll.lng,verified_at:new Date().toLocaleDateString('en-CA')};
+  if(edAcc!=null)row.gps_accuracy_m=edAcc;
+  $('#edSave').disabled=true;
+  const r=edF?await sb.from('pp_features').update(row).eq('id',edF.id).select('id').single():await sb.from('pp_features').insert({...row,source:'Field (Connect)'}).select('id').single();
+  $('#edSave').disabled=false;
+  if(r.error){$('#edErr').textContent=r.error.message;return}
+  if(edF)Object.assign(F.find(x=>x.id===edF.id),row);else F.push({...row,id:r.data.id,source:'Field (Connect)',status_note:null,cross_street:null,mun:null});
+  const id=r.data.id;edClose();draw();const f=F.find(x=>x.id===id);if(f){if(f.kind==='marker'&&!showMk)toggleMk();f.m.openPopup()}};
 async function start(session){
   if(!session){$('#near').innerHTML='<div class="msg">Sign in to <a href="./">BAFC Connect</a> first, then open the map again.</div>';return}
   const [{data:id},{data:ad}]=await Promise.all([sb.rpc('my_member_id'),sb.rpc('is_admin')]);
   if(!id){$('#near').innerHTML='<div class="msg">The map is for BAFC members.</div>';return}
-  const {data:me}=await sb.from('members').select('is_officer').eq('id',id).maybeSingle();canEdit=!!(me&&me.is_officer)||!!ad;
-  const cols='id,kind,type,label,mun,lat,lon,status,status_note,flow,details,notes,location,cross_street,source,verified_at';
+  const [{data:me},{data:pe}]=await Promise.all([sb.from('members').select('is_officer').eq('id',id).maybeSingle(),sb.rpc('can_edit_preplan')]);
+  canAdd=!!pe;canEdit=!!(me&&me.is_officer)||!!ad||canAdd;if(canAdd)$('#bAdd').style.display='';
+  const cols='id,kind,type,label,mun,lat,lon,status,status_note,flow,details,notes,location,cross_street,source,verified_at,gps_accuracy_m';
   F=[];for(let i=0;;i+=1000){const {data,error}=await sb.from('pp_features').select(cols).eq('archived',false).order('id').range(i,i+999);
     if(error){$('#near').innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return}F.push(...data);if(data.length<1000)break}
   draw();
