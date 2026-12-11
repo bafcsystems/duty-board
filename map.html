@@ -39,7 +39,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 .pp dt{font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-top:5px}.pp dd{margin:0}
 .pp button{margin-top:8px;font:600 14px Barlow,sans-serif;padding:8px 10px;border-radius:7px;border:0;color:#fff;background:var(--red);cursor:pointer}.pp button.back{background:var(--ok)}
 .oos{color:#fff;background:#59616b;border-radius:5px;padding:1px 6px;font-weight:700;font-size:12px}
-.legend{background:#fffe;color:#16191d;padding:6px 8px;border-radius:7px;font:13px/1.5 Barlow,sans-serif;box-shadow:0 1px 4px #0004}
+.legend.hide{display:none}.legend{background:#fffe;color:#16191d;padding:6px 8px;border-radius:7px;font:13px/1.5 Barlow,sans-serif;box-shadow:0 1px 4px #0004}
 .legend span{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 </style>
 </head>
@@ -50,6 +50,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
   <button type="button" id="bMk" class="on">Pre-plan markers</button>
   <button type="button" id="bSat">Satellite</button>
   <button type="button" id="bMe">My location</button>
+  <button type="button" id="bKey">Key</button>
   <form id="fS"><input type="search" id="q" placeholder="Go to address, hydrant number or marker" enterkeyhint="search"><button type="submit">Go</button></form>
 </div>
 <div id="map"></div>
@@ -80,7 +81,7 @@ const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
 const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'});
 const hyLayer=L.layerGroup().addTo(map),mkLayer=L.layerGroup().addTo(map);
 const rend=L.canvas({padding:.5});
-const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
+const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend'+(innerWidth<700?' hide':''));d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
 
 function dist(a,b){const R=20902231,la=a[0]*Math.PI/180,lb=b[0]*Math.PI/180,dl=(b[0]-a[0])*Math.PI/180,dn=(b[1]-a[1])*Math.PI/180;
   const h=Math.sin(dl/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))} // feet
@@ -146,7 +147,11 @@ async function showCall(inc){
   $('#back').href='call.html#'+encodeURIComponent(inc);$('#back').textContent='Back to call';
   const k=c.run_screen==='fire'?'fire':'ems';$('#call').className=k;$('#call').style.display='block';
   $('#call').innerHTML=`<div class="n">${esc(title(c.nature||c.code||'Call'))}</div><div class="a">${esc(c.address||'')}</div><small>${esc(c.place||'')}${c.place?' · ':''}${esc(c.town||'')}${c.cross_streets?' · X: '+esc(c.cross_streets):''}</small><div class="err" id="gerr"></div>`;
-  const p=c.address?await geocode(c.address,c.town):null;
+  let p=c.address?await geocode(c.address,c.town):null;
+  // Snap to our own pre-plan markers at the same street address (more exact than the address lookup)
+  const m=clean(c.address).toUpperCase().match(/^(\d+)\s+(\S+)/);
+  if(m){const S=F.filter(f=>f.kind==='marker'&&new RegExp('^'+m[1]+'\\s+'+m[2].replace(/[^A-Z0-9]/g,'')+'\\b','i').test(String(f.location||'').trim()));
+    if(S.length&&(!p||dist(p,[S[0].lat,S[0].lon])<2500))p=[S.reduce((a,f)=>a+f.lat,0)/S.length,S.reduce((a,f)=>a+f.lon,0)/S.length]}
   if(!p){$('#gerr').textContent='Could not place this address on the map. Use the search box or My location.';return}
   callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(c.address));
   map.setView(p,17);near();
@@ -154,6 +159,7 @@ async function showCall(inc){
 
 function toggleMk(){showMk=!showMk;$('#bMk').classList.toggle('on',showMk);showMk?mkLayer.addTo(map):map.removeLayer(mkLayer)}
 $('#bMk').onclick=toggleMk;
+$('#bKey').onclick=()=>document.querySelector('.legend').classList.toggle('hide');
 $('#bSat').onclick=()=>{const on=map.hasLayer(sat);if(on){map.removeLayer(sat);streets.addTo(map)}else{map.removeLayer(streets);sat.addTo(map)}$('#bSat').classList.toggle('on',!on)};
 $('#bMe').onclick=()=>{
   if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null;if(meMk){map.removeLayer(meMk);map.removeLayer(meAcc);meMk=null}$('#bMe').classList.remove('on');near();return}
