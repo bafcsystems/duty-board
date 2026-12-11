@@ -40,7 +40,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 .pp button{margin-top:8px;font:600 14px Barlow,sans-serif;padding:8px 10px;border-radius:7px;border:0;color:#fff;background:var(--red);cursor:pointer}.pp button.back{background:var(--ok)}
 .oos{color:#fff;background:#59616b;border-radius:5px;padding:1px 6px;font-weight:700;font-size:12px}
 .legend.hide{display:none}
-#ed{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 24px #0005;max-height:62vh;overflow:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+#ed{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 24px #0005;max-height:70vh;overflow:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
 #ed h3{margin:0 0 4px;font:700 20px "Barlow Condensed",sans-serif}#ed .acc{font-weight:600}#ed .acc.good{color:var(--ok)}#ed .acc.poor{color:var(--red)}
 #ed label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-top:8px}#ed input,#ed select,#ed textarea{width:100%;font:16px Barlow,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:3px}
 #ed textarea{min-height:64px}#ed .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#ed .b{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -67,7 +67,9 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
   <h3 id="edT">Add a pin</h3>
   <div id="edGps" class="acc">Finding your location…</div>
   <div class="note" style="font-size:13px;color:var(--mute)">Stand next to it. Drag the red pin to fine-tune (Satellite helps), or tap the map to move it.</div>
-  <div class="b" style="margin-top:6px"><button type="button" id="edHere">Use my location again</button></div>
+  <div class="b" style="margin-top:6px" id="edS1"><button type="button" id="edHere">Use my location again</button><button type="button" id="edCancel1">Cancel</button><button type="button" class="go" id="edNext">Pin is in place: Next</button></div>
+  <div id="edS2" style="display:none">
+  <div class="b" style="margin-top:4px"><button type="button" id="edBack">Back to moving the pin</button></div>
   <label>What is it<select id="edType"></select></label>
   <div class="two"><label>Name / number<input id="edLabel" placeholder="e.g. 47-191 or Bldg 3 FDC"></label><label class="hy">Status<select id="edStatus"><option value="in">In service</option><option value="out">Out of service</option></select></label></div>
   <div class="two hy"><label>Flow (rate or test)<input id="edFlow"></label><label>Outlets / main / opens<input id="edDet"></label></div>
@@ -75,6 +77,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
   <label>Notes for crews (no patient or resident health information)<textarea id="edNotes"></textarea></label>
   <p class="err" id="edErr"></p>
   <div class="b"><button type="button" id="edCancel">Cancel</button><button type="button" class="go" id="edSave">Save pin</button></div>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -222,15 +225,19 @@ function edGps(){if(!navigator.geolocation){$('#edGps').textContent='This device
       if(edAcc<=5){navigator.geolocation.clearWatch(edWatch);edWatch=null}},
     e=>{$('#edGps').className='acc poor';$('#edGps').textContent='Location not available ('+e.message+'). Tap the map to place the pin.'},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
   edTimer=setTimeout(()=>{if(edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}},30000)}
-function edOpen(f){edF=f||null;map.closePopup();$('#ed').style.display='block';$('#edErr').textContent='';edAcc=null;
+function edOpen(f){edF=f||null;map.closePopup();$('#ed').style.display='block';$('#edErr').textContent='';edAcc=null;edStep(1);
   $('#edT').textContent=f?'Edit '+(f.label||f.type):'Add a pin';$('#edSave').textContent=f?'Save changes':'Save pin';$('#edHere').textContent=f?'Move it to my location':'Use my location again';
   $('#edType').value=f?f.type:'Hydrant';if(f&&!TYPES.some(t=>t[1]===f.type)){$('#edType').insertAdjacentHTML('beforeend',`<option>${esc(f.type)}</option>`);$('#edType').value=f.type}
   $('#edLabel').value=f?.label||'';$('#edStatus').value=f?.status||'in';$('#edFlow').value=f?.flow||'';$('#edDet').value=f?.details||'';$('#edLoc').value=f?.location||'';$('#edNotes').value=f?.notes||'';edKind();
   if(f){edPlace([f.lat,f.lon]);map.setView([f.lat,f.lon],19);$('#edGps').className='acc';$('#edGps').textContent='Drag the pin to move it, or use your location.'}else edGps()}
 function edClose(){$('#ed').style.display='none';if(edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}clearTimeout(edTimer);if(edPin){map.removeLayer(edPin);edPin=null}edF=null}
+const edStep=n=>{$('#edS1').style.display=n===1?'flex':'none';$('#edS2').style.display=n===2?'block':'none';$('#ed').querySelector('.note').style.display=n===1?'block':'none';
+  if(n===2&&edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}if(n===1&&edPin)map.panTo(edPin.getLatLng())};
+$('#edNext').onclick=()=>{if(!edPin){$('#edGps').className='acc poor';$('#edGps').textContent='Place the pin first: use your location or tap the map.';return}edStep(2)};
+$('#edBack').onclick=()=>edStep(1);$('#edCancel1').onclick=()=>edClose();
 $('#bAdd').onclick=()=>edOpen(null);
 $('#edHere').onclick=edGps;$('#edCancel').onclick=edClose;
-map.on('click',e=>{if($('#ed').style.display==='block'){if(edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}edPlace([e.latlng.lat,e.latlng.lng]);edAcc=null;$('#edGps').className='acc';$('#edGps').textContent='Pin placed by hand.'}});
+map.on('click',e=>{if($('#ed').style.display==='block'&&$('#edS1').style.display!=='none'){if(edWatch!==null){navigator.geolocation.clearWatch(edWatch);edWatch=null}edPlace([e.latlng.lat,e.latlng.lng]);edAcc=null;$('#edGps').className='acc';$('#edGps').textContent='Pin placed by hand.'}});
 $('#edSave').onclick=async()=>{if(!edPin){$('#edErr').textContent='Place the pin first.';return}
   const ll=edPin.getLatLng(),type=$('#edType').value,kind=kindOf(type),v=x=>$(x).value.trim()||null;
   if(!edF){const near=F.filter(f=>f.kind===kind&&dist([ll.lat,ll.lng],[f.lat,f.lon])<33).sort((a,b)=>dist([ll.lat,ll.lng],[a.lat,a.lon])-dist([ll.lat,ll.lng],[b.lat,b.lon]))[0];
