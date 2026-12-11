@@ -133,6 +133,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
       <button type="button" data-v="now" aria-pressed="true">On duty now</button>
       <button type="button" data-v="next">Next 24 hours</button>
       <button type="button" data-v="up">Upcoming</button>
+      <button type="button" data-map onclick="location.href='map.html'">Map</button>
       <button type="button" data-v="msgs">Messages<span class="cnt hide" id="unread"></span></button>
       <button type="button" class="act2 sp" id="addBtn">Add myself</button>
       <button type="button" class="act" id="unBtn">Report unavailability</button>
@@ -294,7 +295,7 @@ sb.auth.onAuthStateChange((ev,session)=>{
 let access={};
 function applyAccess(){
   const od=!!access.onduty_only,msg=access.messaging_on!==false;
-  document.querySelectorAll('.tabs [data-v="next"],.tabs [data-v="up"]').forEach(b=>b.classList.toggle('hide',od));
+  document.querySelectorAll('.tabs [data-v="next"],.tabs [data-v="up"],.tabs [data-map]').forEach(b=>b.classList.toggle('hide',od));
   document.querySelector('.tabs [data-v="msgs"]').classList.toggle('hide',od);
   ['addBtn','unBtn'].forEach(id=>$('#'+id).classList.toggle('hide',od||access.member_type==='Agency'));
   document.querySelectorAll('.subtabs [data-m="inbox"],.subtabs [data-m="new"],.subtabs [data-m="sent"]').forEach(b=>b.classList.toggle('hide',!msg));

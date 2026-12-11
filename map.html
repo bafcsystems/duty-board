@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2026">
+<meta name="robots" content="noindex, nofollow">
+<title>BAFC Map: Hydrants and Pre-plans</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Pre-planning map (sql/39 pp_features). Members only. Data lives in the database, never in this public file. */
+:root{color-scheme:light dark;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--blue:#1c4f8c;--ok:#1f7a41}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-serif;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1b2026;color:#fff;flex-wrap:wrap}
+.top img{width:34px}.top b{font:700 20px "Barlow Condensed",sans-serif;letter-spacing:.03em}.top a{color:#cfd6dd;font-size:14px;margin-left:auto}
+#call{padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);display:none}
+#call .n{font:700 20px/1.1 "Barlow Condensed",sans-serif}#call .a{font:700 24px/1.1 "Barlow Condensed",sans-serif}#call small{color:var(--mute)}
+#call.fire .n{color:var(--red)}#call.ems .n{color:var(--blue)}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px;background:var(--card);border-bottom:1px solid var(--line);align-items:center}
+.ctl button,.ctl label{font:600 14px Barlow,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.ctl button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.ctl form{display:flex;gap:6px;flex:1 1 240px}.ctl input[type=search]{flex:1;font:16px Barlow,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
+#map{flex:1 1 auto;min-height:300px}
+#near{background:var(--card);border-top:1px solid var(--line);max-height:34vh;overflow:auto}
+#near h3{margin:0;padding:8px 12px 4px;font:700 15px Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
+.row .d{margin-left:auto;font-weight:700;white-space:nowrap}.row small{display:block;color:var(--mute)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 0 0 1px #0006;flex:none}.dot.out{background:#8a9096}
+.tag{flex:none;width:22px;height:22px;border-radius:5px;color:#fff;font:700 12px/22px Barlow,sans-serif;text-align:center;box-shadow:0 0 0 1px #0006}
+.msg{padding:10px 12px;color:var(--mute)}.err{color:var(--red)}
+.mk{width:22px;height:22px;border-radius:5px;color:#fff;font:700 12px/20px Barlow,sans-serif;text-align:center;border:1px solid #fff;box-shadow:0 1px 3px #0008}
+.leaflet-popup-content{font:14px/1.35 Barlow,sans-serif;margin:10px 12px}.leaflet-popup-content b{font-size:16px}
+.pp dt{font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-top:5px}.pp dd{margin:0}
+.pp button{margin-top:8px;font:600 14px Barlow,sans-serif;padding:8px 10px;border-radius:7px;border:0;color:#fff;background:var(--red);cursor:pointer}.pp button.back{background:var(--ok)}
+.oos{color:#fff;background:#59616b;border-radius:5px;padding:1px 6px;font-weight:700;font-size:12px}
+.legend{background:#fffe;color:#16191d;padding:6px 8px;border-radius:7px;font:13px/1.5 Barlow,sans-serif;box-shadow:0 1px 4px #0004}
+.legend span{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="top"><img src="logo.png" alt=""><b>HYDRANTS &amp; PRE-PLANS</b><a id="back" href="./">BAFC Connect</a></div>
+<div id="call"></div>
+<div class="ctl">
+  <button type="button" id="bMk" class="on">Pre-plan markers</button>
+  <button type="button" id="bSat">Satellite</button>
+  <button type="button" id="bMe">My location</button>
+  <form id="fS"><input type="search" id="q" placeholder="Go to address, hydrant number or marker" enterkeyhint="search"><button type="submit">Go</button></form>
+</div>
+<div id="map"></div>
+<div id="near"><div class="msg" id="st">Loading…</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
+const STATION=[40.13675,-75.06015];  // 2815 Buck Rd
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const title=s=>String(s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+let F=[],canEdit=false,callPt=null,callMk=null,meMk=null,meAcc=null,watch=null,showMk=true;
+
+// Marker categories (colour + letter)
+const CAT=[
+  [/sprinkler|standpipe|siamese|fdc|water source|dry hydrant|pool/i,'#1565c0','W','Water / FDC / sprinkler'],
+  [/knox|locked|access|staging|turnaround/i,'#2e7d32','A','Access / Knox / staging'],
+  [/gas|electric|solar|panel|alarm control/i,'#ef6c00','U','Utilities / shutoffs / FACP'],
+  [/danger|hazard|warning|caution|flood|truss|bridge|weight|restriction/i,'#c62828','!','Hazards / restrictions'],
+  [/./,'#546e7a','i','Info / pre-plan / mile marker']];
+const cat=t=>CAT.find(c=>c[0].test(t||''));
+
+const map=L.map('map',{zoomControl:true,preferCanvas:true}).setView(STATION,15);
+const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'});
+const hyLayer=L.layerGroup().addTo(map),mkLayer=L.layerGroup().addTo(map);
+const rend=L.canvas({padding:.5});
+const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
+
+function dist(a,b){const R=20902231,la=a[0]*Math.PI/180,lb=b[0]*Math.PI/180,dl=(b[0]-a[0])*Math.PI/180,dn=(b[1]-a[1])*Math.PI/180;
+  const h=Math.sin(dl/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))} // feet
+function dir(a,b){const y=Math.sin((b[1]-a[1])*Math.PI/180)*Math.cos(b[0]*Math.PI/180),x=Math.cos(a[0]*Math.PI/180)*Math.sin(b[0]*Math.PI/180)-Math.sin(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.cos((b[1]-a[1])*Math.PI/180);
+  return ['N','NE','E','SE','S','SW','W','NW'][Math.round(((Math.atan2(y,x)*180/Math.PI)+360)%360/45)%8]}
+const ft=d=>d<1000?Math.round(d/10)*10+' ft':(d/5280).toFixed(2)+' mi';
+
+function popup(f){
+  const dl=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:'';
+  const btn=canEdit?(f.status==='out'?`<button class="back" data-st="in" data-id="${f.id}">Back in service</button>`:`<button data-st="out" data-id="${f.id}">Mark out of service</button>`):'';
+  return `<div class="pp"><b>${esc(f.label||f.type)}</b> ${f.status==='out'?'<span class="oos">OUT OF SERVICE</span>':''}<div>${esc(f.type)}${f.mun?' · '+esc(f.mun):''}</div><dl style="margin:0">
+    ${dl('Out of service note',f.status==='out'?f.status_note:'')}${dl('Location',f.location)}${dl('Cross street',f.cross_street)}${dl('Flow',f.flow)}${dl('Details',f.details)}${dl('Notes',f.notes)}
+    ${dl('Source',f.source+(f.verified_at?' · checked '+f.verified_at:''))}</dl>${btn}</div>`}
+
+function draw(){
+  hyLayer.clearLayers();mkLayer.clearLayers();
+  F.forEach(f=>{
+    if(f.kind==='hydrant'){
+      f.m=L.circleMarker([f.lat,f.lon],{renderer:rend,radius:7,weight:2,color:'#fff',fillColor:f.status==='out'?'#8a9096':(f.type==='Hydrant'?'#d32f2f':'#7b1fa2'),fillOpacity:1}).bindPopup(()=>popup(f)).addTo(hyLayer);
+    }else{
+      const c=cat(f.type);
+      f.m=L.marker([f.lat,f.lon],{icon:L.divIcon({className:'',html:`<div class="mk" style="background:${c[1]}">${c[2]}</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(()=>popup(f)).addTo(mkLayer);
+    }});
+  near();
+}
+
+function near(){
+  const at=callPt||(meMk&&meMk.getLatLng()&&[meMk.getLatLng().lat,meMk.getLatLng().lng])||map.getCenter()&&[map.getCenter().lat,map.getCenter().lng];
+  const from=callPt?'the call':meMk?'you':'map center';
+  const H=F.filter(f=>f.kind==='hydrant').map(f=>({f,d:dist(at,[f.lat,f.lon])})).sort((a,b)=>a.d-b.d).slice(0,6);
+  const M=F.filter(f=>f.kind==='marker').map(f=>({f,d:dist(at,[f.lat,f.lon])})).filter(x=>x.d<500).sort((a,b)=>a.d-b.d).slice(0,12);
+  $('#near').innerHTML=`<h3>Nearest hydrants to ${from}</h3>`+H.map(({f,d})=>`<div class="row" data-id="${f.id}"><span class="dot${f.status==='out'?' out':''}"></span><div><b>${esc(f.label||'Hydrant')}</b>${f.status==='out'?' <span class="oos">OUT</span>':''}<small>${esc(f.location||f.mun||'')}${f.flow?' · '+esc(f.flow):''}</small></div><span class="d">${ft(d)} ${dir(at,[f.lat,f.lon])}</span></div>`).join('')
+   +(M.length?`<h3>Pre-plan markers within 500 ft</h3>`+M.map(({f,d})=>{const c=cat(f.type);return `<div class="row" data-id="${f.id}"><span class="tag" style="background:${c[1]}">${c[2]}</span><div><b>${esc(f.type)}</b><small>${esc(f.notes||f.label||f.location||'')}</small></div><span class="d">${ft(d)}</span></div>`}).join(''):'');
+  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>{const f=F.find(x=>x.id===r.dataset.id);if(!f)return;if(f.kind==='marker'&&!showMk)toggleMk();map.setView([f.lat,f.lon],Math.max(map.getZoom(),18));f.m.openPopup()});
+}
+
+async function setStatus(id,st){
+  const note=st==='out'?prompt('Why is it out of service? (and when expected back, if known)'):null;
+  if(st==='out'&&note===null)return;
+  const {error}=await sb.from('pp_features').update({status:st,status_note:st==='out'?(note||null):null}).eq('id',id);
+  if(error){alert(error.message);return}
+  const f=F.find(x=>x.id===id);f.status=st;f.status_note=st==='out'?note:null;map.closePopup();draw();
+}
+map.on('popupopen',e=>e.popup.getElement().querySelectorAll('button[data-st]').forEach(b=>b.onclick=()=>setStatus(b.dataset.id,b.dataset.st)));
+
+// Address lookup: shared cache first, then OpenStreetMap (Nominatim)
+const clean=a=>String(a||'').replace(/\s+/g,' ').replace(/^(\d+)\s+BLOCK\s+/i,'$1 ').replace(/\bAPT.*$/i,'').trim();
+async function geocode(addr,town){
+  const key=(clean(addr)+'|'+(town||'')).toUpperCase();
+  const {data}=await sb.from('pp_geocache').select('lat,lon').eq('addr_key',key).maybeSingle();
+  if(data)return [data.lat,data.lon];
+  const tries=[`${clean(addr)}, ${town||''}, PA`,`${clean(addr).replace(/^\d+\s+/,'')}, ${town||''}, PA`];
+  for(const q of tries){
+    try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&viewbox=-75.30,40.26,-74.90,40.00&bounded=1&q='+encodeURIComponent(q));
+      const j=await r.json();if(j&&j[0]){const p=[+j[0].lat,+j[0].lon];sb.rpc('pp_geocode_put',{p_key:key,p_lat:p[0],p_lon:p[1]});return p}}catch(e){}
+  }
+  return null;
+}
+
+async function showCall(inc){
+  const {data:c}=await sb.rpc('call_page',{p_incident:inc});
+  if(!c){$('#call').style.display='block';$('#call').innerHTML='<small>Call details are not available. Showing the area map.</small>';return}
+  $('#back').href='call.html#'+encodeURIComponent(inc);$('#back').textContent='Back to call';
+  const k=c.run_screen==='fire'?'fire':'ems';$('#call').className=k;$('#call').style.display='block';
+  $('#call').innerHTML=`<div class="n">${esc(title(c.nature||c.code||'Call'))}</div><div class="a">${esc(c.address||'')}</div><small>${esc(c.place||'')}${c.place?' · ':''}${esc(c.town||'')}${c.cross_streets?' · X: '+esc(c.cross_streets):''}</small><div class="err" id="gerr"></div>`;
+  const p=c.address?await geocode(c.address,c.town):null;
+  if(!p){$('#gerr').textContent='Could not place this address on the map. Use the search box or My location.';return}
+  callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(c.address));
+  map.setView(p,17);near();
+}
+
+function toggleMk(){showMk=!showMk;$('#bMk').classList.toggle('on',showMk);showMk?mkLayer.addTo(map):map.removeLayer(mkLayer)}
+$('#bMk').onclick=toggleMk;
+$('#bSat').onclick=()=>{const on=map.hasLayer(sat);if(on){map.removeLayer(sat);streets.addTo(map)}else{map.removeLayer(streets);sat.addTo(map)}$('#bSat').classList.toggle('on',!on)};
+$('#bMe').onclick=()=>{
+  if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null;if(meMk){map.removeLayer(meMk);map.removeLayer(meAcc);meMk=null}$('#bMe').classList.remove('on');near();return}
+  if(!navigator.geolocation){alert('This device cannot share its location.');return}
+  $('#bMe').classList.add('on');let first=true;
+  watch=navigator.geolocation.watchPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];
+    if(!meMk){meAcc=L.circle(ll,{radius:p.coords.accuracy,weight:1,color:'#1e88e5',fillOpacity:.1}).addTo(map);meMk=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#1e88e5',fillOpacity:1}).addTo(map)}
+    else{meMk.setLatLng(ll);meAcc.setLatLng(ll).setRadius(p.coords.accuracy)}
+    if(first){first=false;if(!callPt)map.setView(ll,17)}if(!callPt)near()},
+    e=>{alert('Location not available: '+e.message);$('#bMe').classList.remove('on');watch=null},{enableHighAccuracy:true,maximumAge:5000});
+};
+$('#fS').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;
+  const U=q.toUpperCase(),hit=F.find(f=>(f.label||'').toUpperCase()===U)||F.find(f=>((f.label||'')+' '+(f.location||'')+' '+(f.notes||'')).toUpperCase().includes(U));
+  if(hit&&!/^\d+\s+\D/.test(q)){map.setView([hit.lat,hit.lon],18);hit.m.openPopup();return}
+  const p=await geocode(q,'');if(p){map.setView(p,18);if(!callPt)setTimeout(near,300)}else if(hit){map.setView([hit.lat,hit.lon],18);hit.m.openPopup()}else alert('Not found.')};
+map.on('moveend',()=>{if(!callPt&&!meMk)near()});
+
+async function start(session){
+  if(!session){$('#near').innerHTML='<div class="msg">Sign in to <a href="./">BAFC Connect</a> first, then open the map again.</div>';return}
+  const [{data:id},{data:ad}]=await Promise.all([sb.rpc('my_member_id'),sb.rpc('is_admin')]);
+  if(!id){$('#near').innerHTML='<div class="msg">The map is for BAFC members.</div>';return}
+  const {data:me}=await sb.from('members').select('is_officer').eq('id',id).maybeSingle();canEdit=!!(me&&me.is_officer)||!!ad;
+  const cols='id,kind,type,label,mun,lat,lon,status,status_note,flow,details,notes,location,cross_street,source,verified_at';
+  F=[];for(let i=0;;i+=1000){const {data,error}=await sb.from('pp_features').select(cols).eq('archived',false).order('id').range(i,i+999);
+    if(error){$('#near').innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return}F.push(...data);if(data.length<1000)break}
+  draw();
+  const inc=decodeURIComponent(location.hash.slice(1));if(inc)showCall(inc);
+}
+let started=false;
+sb.auth.onAuthStateChange((ev,s)=>{if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&!started){started=true;start(s)}if(ev==='SIGNED_OUT')start(null)});
+}
+</script>
+</body>
+</html>

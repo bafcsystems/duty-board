@@ -224,6 +224,23 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
         </form>
         <p class="note">Shown on the run screen when a dispatch address matches. Matching ignores ROAD/RD style differences.</p>
       </div></div>
+      <div class="card"><h2>Hydrants and map markers <small id="hfCount"></small></h2><div class="in">
+        <p class="note" style="margin-top:0">Pre-planning module (shared with the member map). Officers and admins can change these. Nothing is deleted: archive instead. Every change is logged. <a href="map.html" target="_blank" rel="noopener">Open the map</a></p>
+        <div class="g2"><input id="hfSearch" placeholder="Search hydrant number, street, type or note"><select id="hfFilter"><option value="">All</option><option value="hydrant">Hydrants</option><option value="marker">Pre-plan markers</option><option value="out">Out of service</option><option value="archived">Archived</option></select></div>
+        <table><thead><tr><th>Name / number</th><th>Type</th><th class="hm">Town</th><th>Status</th><th class="hm">Notes</th><th></th></tr></thead><tbody id="hfBody"></tbody></table>
+        <form id="hfForm" class="panel hide" novalidate>
+          <h3 id="hfTitle">Edit</h3>
+          <div class="g2"><label>Name / number<input id="hfLabel"></label><label>Type<input id="hfType"></label></div>
+          <div class="g2"><label>Status<select id="hfStatus"><option value="in">In service</option><option value="out">Out of service</option></select></label><label>Out of service note<input id="hfSNote" placeholder="Why, and when expected back"></label></div>
+          <div class="g2"><label>Flow (rate or flow test)<input id="hfFlow"></label><label>Details (outlets, thread, main, opens)<input id="hfDet"></label></div>
+          <div class="g2"><label>Location<input id="hfLoc"></label><label>Last checked in the field<input type="date" id="hfVer"></label></div>
+          <label>Notes for crews. No patient or resident health information.<textarea id="hfNotes"></textarea></label>
+          <label><input type="checkbox" id="hfArch"> Archived (removed from the map, kept on file)</label>
+          <div class="acts"><button type="submit" class="go">Save</button><button type="button" id="hfCancel">Cancel</button><span class="err" id="hfErr"></span></div>
+          <div id="hfHist" class="note"></div>
+        </form>
+        <div class="acts"><button type="button" id="hfCsv">Download all (spreadsheet CSV)</button><button type="button" id="hfGeo">Download all (GeoJSON map file)</button></div>
+      </div></div>
     </section>
 
     <!-- ============ GROUPS ============ -->
@@ -343,7 +360,7 @@ $('#lBack').onclick=()=>{$('#sendActs').classList.remove('hide');$('#codeWrap').
 $('#lVerify').onclick=async()=>{const {error}=await sb.auth.verifyOtp({email:pending,token:$('#lCode').value.replace(/\D/g,''),type:'email'});if(error)$('#lErr').textContent='That code did not work.'};
 
 const TABS=[['people','Personnel',()=>can.admin],['access','Access',()=>can.admin],['announce','Announcements',()=>can.content],['apparatus','Apparatus',()=>can.content],
-  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-plans',()=>can.screens||isOfficer],['groups','Groups',()=>can.msg],
+  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.screens||isOfficer],['groups','Groups',()=>can.msg],
   ['reports','Reports',()=>can.admin||can.calls],['activity','Activity',()=>can.admin],['help','Checklists',()=>true]];
 const loaders={};let loaded={};
 function showTab(k){$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===k));$$('section[data-tab]').forEach(s=>s.classList.toggle('hide',s.dataset.tab!==k));
@@ -676,7 +693,7 @@ $('#hospSave').onclick=async()=>{const obj={};for(const line of $('#hospTxt').va
 // PRE-PLANS
 // =====================================================================
 let preplans=[],ppEdit=null;
-loaders.preplans=()=>{$('#ppMun').innerHTML='<option value="">Any</option>'+Object.entries(TOWNS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');loadPreplans()};
+loaders.preplans=()=>{$('#ppMun').innerHTML='<option value="">Any</option>'+Object.entries(TOWNS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');loadPreplans();loadHF();sb.from('members').select('id,name').then(({data})=>allMembersCache=data||[])};
 async function loadPreplans(){const {data,error}=await sb.from('preplans').select('*').order('address');if(error){$('#ppBody').innerHTML=`<tr><td colspan="5" class="err">${esc(error.message)}</td></tr>`;return}preplans=data||[];renderPreplans()}
 function renderPreplans(){const q=$('#ppSearch').value.trim().toUpperCase(),L=preplans.filter(p=>!q||(p.address+' '+(p.place||'')).toUpperCase().includes(q));
   $('#ppCount').textContent=preplans.length+' on file';
@@ -685,6 +702,36 @@ function renderPreplans(){const q=$('#ppSearch').value.trim().toUpperCase(),L=pr
   $$('[data-pe]').forEach(b=>b.onclick=()=>{const p=preplans.find(x=>x.id===b.dataset.pe);ppEdit=p.id;$('#ppAddr').value=p.address;$('#ppMun').value=p.mun||'';$('#ppPlace').value=p.place||'';$('#ppNotes').value=p.notes||'';
     $('#ppTitle').textContent='Edit pre-plan';$('#ppCancel').classList.remove('hide');$('#ppAddr').focus()});
   $$('[data-pd]').forEach(b=>b.onclick=async()=>{if(!sure(b))return;const {error}=await sb.from('preplans').delete().eq('id',b.dataset.pd);if(error)flash($('#ppErr'),error.message);loadPreplans()})}
+
+// Hydrants and map markers (pre-planning module, sql/39)
+let HF=[],hfEdit=null;
+const hfCols='id,kind,type,label,mun,lat,lon,status,status_note,flow,details,notes,location,cross_street,source,source_id,verified_at,archived,updated_at';
+async function loadHF(){HF=[];for(let i=0;;i+=1000){const {data,error}=await sb.from('pp_features').select(hfCols).order('id').range(i,i+999);
+  if(error){$('#hfBody').innerHTML=`<tr><td colspan="6" class="err">${esc(error.message)}</td></tr>`;return}HF.push(...data);if(data.length<1000)break}renderHF()}
+function renderHF(){const q=$('#hfSearch').value.trim().toUpperCase(),fl=$('#hfFilter').value;
+  const L=HF.filter(f=>(fl==='archived'?f.archived:!f.archived)&&(!fl||fl==='archived'||(fl==='out'?f.status==='out':f.kind===fl))&&(!q||[f.label,f.type,f.mun,f.location,f.notes,f.details].join(' ').toUpperCase().includes(q)));
+  const act=HF.filter(f=>!f.archived);$('#hfCount').textContent=`${act.filter(f=>f.kind==='hydrant').length} hydrants, ${act.filter(f=>f.kind==='marker').length} markers, ${act.filter(f=>f.status==='out').length} out of service`;
+  $('#hfBody').innerHTML=L.slice(0,60).map(f=>`<tr><td><b>${esc(f.label||'(no number)')}</b><br><small class="note">${esc(f.location||'')}</small></td><td>${esc(f.type)}</td><td class="hm">${esc(f.mun||'')}</td><td>${f.status==='out'?'<b class="err">Out</b>':'In service'}</td><td class="hm">${esc((f.notes||f.details||'').slice(0,90))}</td><td><button class="sm" data-hf="${f.id}">Edit</button></td></tr>`).join('')
+    +(L.length>60?`<tr><td colspan="6" class="note">${L.length-60} more. Narrow the search.</td></tr>`:'')+(L.length?'':'<tr><td colspan="6" class="note">Nothing matches.</td></tr>');
+  $$('[data-hf]').forEach(b=>b.onclick=()=>hfOpen(b.dataset.hf))}
+async function hfOpen(id){const f=HF.find(x=>x.id===id);hfEdit=id;$('#hfForm').classList.remove('hide');$('#hfTitle').textContent=(f.kind==='hydrant'?'Hydrant ':'Marker ')+(f.label||'')+' · '+f.source;
+  $('#hfLabel').value=f.label||'';$('#hfType').value=f.type||'';$('#hfStatus').value=f.status;$('#hfSNote').value=f.status_note||'';$('#hfFlow').value=f.flow||'';$('#hfDet').value=f.details||'';
+  $('#hfLoc').value=f.location||'';$('#hfVer').value=f.verified_at||'';$('#hfNotes').value=f.notes||'';$('#hfArch').checked=!!f.archived;$('#hfLabel').focus();
+  const {data:h}=await sb.from('pp_history').select('changed_at,changed_by,action').eq('row_id',id).order('changed_at',{ascending:false}).limit(8);
+  const nm=x=>(allMembersCache.find(m=>m.id===x)||{}).name||'import';
+  $('#hfHist').innerHTML=(h||[]).length?'History: '+h.map(x=>`${esc(x.action)} ${new Date(x.changed_at).toLocaleString('en-US',{dateStyle:'short',timeStyle:'short',hour12:false})} by ${esc(nm(x.changed_by))}`).join(' · '):''}
+let allMembersCache=[];
+$('#hfSearch').oninput=renderHF;$('#hfFilter').onchange=renderHF;
+$('#hfCancel').onclick=()=>{hfEdit=null;$('#hfForm').classList.add('hide')};
+$('#hfForm').addEventListener('submit',async e=>{e.preventDefault();if(!hfEdit)return;const v=x=>$(x).value.trim()||null;
+  const row={label:v('#hfLabel'),type:v('#hfType')||'Hydrant',status:$('#hfStatus').value,status_note:$('#hfStatus').value==='out'?v('#hfSNote'):null,flow:v('#hfFlow'),details:v('#hfDet'),location:v('#hfLoc'),verified_at:$('#hfVer').value||null,notes:v('#hfNotes'),archived:$('#hfArch').checked};
+  const {error}=await sb.from('pp_features').update(row).eq('id',hfEdit);if(error){flash($('#hfErr'),error.message);return}
+  Object.assign(HF.find(x=>x.id===hfEdit),row);hfEdit=null;$('#hfForm').classList.add('hide');renderHF()});
+const hfSave=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+const hfDay=()=>new Date().toISOString().slice(0,10);
+$('#hfCsv').onclick=()=>{const K=hfCols.split(',');const q=x=>x==null?'':/[",\n]/.test(String(x))?'"'+String(x).replace(/"/g,'""')+'"':String(x);
+  hfSave(`BAFC hydrants and markers ${hfDay()}.csv`,[K.join(',')].concat(HF.map(f=>K.map(k=>q(f[k])).join(','))).join('\n'),'text/csv')};
+$('#hfGeo').onclick=()=>hfSave(`BAFC hydrants and markers ${hfDay()}.geojson`,JSON.stringify({type:'FeatureCollection',features:HF.filter(f=>!f.archived).map(f=>{const {lat,lon,...p}=f;return {type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},properties:p}})}),'application/geo+json');
 $('#ppSearch').oninput=renderPreplans;
 const ppReset=()=>{ppEdit=null;$('#ppForm').reset();$('#ppTitle').textContent='Add a pre-plan';$('#ppCancel').classList.add('hide')};$('#ppCancel').onclick=ppReset;
 $('#ppForm').addEventListener('submit',async e=>{e.preventDefault();

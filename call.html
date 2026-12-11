@@ -95,7 +95,7 @@ async function show(){
        ${mine?'<button class="cancel" id="cancel">Cancel, not responding</button>':''}</div></div>`}
      <div><div class="lbl">Responding (${R.length})</div>${who}</div>
      <p class="err" id="err"></p>
-     <div class="links"><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener">Open in Google Maps</a><a href="https://maps.apple.com/?daddr=${encodeURIComponent(dest)}" target="_blank" rel="noopener">Apple Maps</a></div>
+     <div class="links"><a href="map.html#${encodeURIComponent(c.incident)}" style="border-color:var(--red)">Hydrants &amp; pre-plans</a><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener">Open in Google Maps</a><a href="https://maps.apple.com/?daddr=${encodeURIComponent(dest)}" target="_blank" rel="noopener">Apple Maps</a></div>
    </div>${c.address?`<iframe src="${route}" title="Route from station" loading="lazy"></iframe>`:''}</div>`;
   const go=async(args,el)=>{document.querySelectorAll('.etas .btn,#cancel').forEach(x=>x.disabled=true);
     const {error}=await sb.rpc('respond',{p_incident:inc,...args});
