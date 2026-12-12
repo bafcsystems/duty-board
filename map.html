@@ -40,6 +40,10 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 .pp button{margin-top:8px;font:600 14px Barlow,sans-serif;padding:8px 10px;border-radius:7px;border:0;color:#fff;background:var(--red);cursor:pointer}.pp button.back{background:var(--ok)}
 .oos{color:#fff;background:#59616b;border-radius:5px;padding:1px 6px;font-weight:700;font-size:12px}
 .legend.hide{display:none}
+#wxBan{background:#b71c1c;color:#fff;padding:8px 12px;font-weight:700;font-size:15px}#wxBan.watch{background:#e65100}#wxBan.adv{background:#1c4f8c}#wxBan small{font-weight:500;opacity:.9}
+#rad{position:absolute;right:10px;bottom:26px;z-index:800;background:#000c;color:#fff;border-radius:8px;padding:6px 10px;font:600 13px Barlow,sans-serif;display:none;gap:8px;align-items:center}#rad button{font:600 13px Barlow,sans-serif;border:0;border-radius:6px;padding:8px 10px;cursor:pointer;min-height:36px}
+.alab{background:none;border:0;box-shadow:none;font:600 11px Barlow,sans-serif;color:#0d3b66;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#call .lm{font-weight:600;color:var(--blue)}
 #ed{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--card);border-top:3px solid var(--red);box-shadow:0 -6px 24px #0005;max-height:70vh;overflow:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
 #ed h3{margin:0 0 4px;font:700 20px "Barlow Condensed",sans-serif}#ed .acc{font-weight:600}#ed .acc.good{color:var(--ok)}#ed .acc.poor{color:var(--red)}
 #ed label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-top:8px}#ed input,#ed select,#ed textarea{width:100%;font:16px Barlow,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:3px}
@@ -55,13 +59,17 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 <div id="call"></div>
 <div class="ctl">
   <button type="button" id="bMk" class="on">Pre-plan markers</button>
+  <button type="button" id="bAd" class="on">911 addresses</button>
+  <button type="button" id="bPa" class="on">Property lines</button>
+  <button type="button" id="bWx" class="on">Weather</button>
   <button type="button" id="bSat">Satellite</button>
   <button type="button" id="bMe">My location</button>
   <button type="button" id="bKey">Key</button>
   <button type="button" id="bAdd" class="hidden" style="display:none">+ Add pin</button>
   <form id="fS"><input type="search" id="q" placeholder="Go to address, hydrant number or marker" enterkeyhint="search"><button type="submit">Go</button></form>
 </div>
-<div id="map"></div>
+<div id="wxBan" style="display:none"></div>
+<div id="map" style="position:relative"><div id="rad"><button type="button" id="rPlay">Play radar loop</button><span id="rTime">Radar: now</span></div></div>
 <div id="near"><div class="msg" id="st">Loading…</div></div>
 <div id="ed" style="display:none">
   <h3 id="edT">Add a pin</h3>
@@ -85,7 +93,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 <script>
 {
 const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
-const STATION=[40.13675,-75.06015];  // 2815 Buck Rd
+const STATION=[40.13063,-75.05920];  // 2815 Buck Rd (county 911 point, Fetters Mill Fire Rescue 19B)
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const title=s=>String(s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
@@ -107,7 +115,7 @@ const sat=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
 const hyLayer=L.layerGroup().addTo(map),mkLayer=L.layerGroup().addTo(map);
 const rend=L.canvas({padding:.5});
-const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend'+(innerWidth<700?' hide':''));d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
+const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend'+(innerWidth<700?' hide':''));d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div><div><span style="background:#1565c0;border-radius:50%;width:8px;height:8px"></span>County 911 address</div><div><span style="background:none;border:2px solid #ef6c00;border-radius:0"></span>Property line</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
 
 function dist(a,b){const R=20902231,la=a[0]*Math.PI/180,lb=b[0]*Math.PI/180,dl=(b[0]-a[0])*Math.PI/180,dn=(b[1]-a[1])*Math.PI/180;
   const h=Math.sin(dl/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))} // feet
@@ -174,17 +182,87 @@ async function showCall(inc){
   $('#back').href='call.html#'+encodeURIComponent(inc);$('#back').textContent='Back to call';
   const k=c.run_screen==='fire'?'fire':'ems';$('#call').className=k;$('#call').style.display='block';
   $('#call').innerHTML=`<div class="n">${esc(title(c.nature||c.code||'Call'))}</div><div class="a">${esc(c.address||'')}</div><small>${esc(c.place||'')}${c.place?' · ':''}${esc(c.town||'')}${c.cross_streets?' · X: '+esc(c.cross_streets):''}</small><div class="err" id="gerr"></div>`;
-  let p=c.address?await geocode(c.address,c.town):null;
+  // 1) County 911 address point (most exact); 2) our own pre-plan markers at that address; 3) address lookup
+  let p=null;const cp=c.address?await countyPoint(c.address,c.mun):null;
+  if(cp){p=cp.ll;if(cp.landmark)$('#gerr').insertAdjacentHTML('beforebegin',`<div class="lm">County 911: ${esc(cp.landmark)}</div>`)}
+  if(!p&&c.address)p=await geocode(c.address,c.town);
   // Snap to our own pre-plan markers at the same street address (more exact than the address lookup)
   const m=clean(c.address).toUpperCase().match(/^(\d+)\s+(\S+)/);
-  if(m){const S=F.filter(f=>f.kind==='marker'&&new RegExp('^'+m[1]+'\\s+'+m[2].replace(/[^A-Z0-9]/g,'')+'\\b','i').test(String(f.location||'').trim()));
+  if(m&&!cp){const S=F.filter(f=>f.kind==='marker'&&new RegExp('^'+m[1]+'\\s+'+m[2].replace(/[^A-Z0-9]/g,'')+'\\b','i').test(String(f.location||'').trim()));
     if(S.length&&(!p||dist(p,[S[0].lat,S[0].lon])<2500))p=[S.reduce((a,f)=>a+f.lat,0)/S.length,S.reduce((a,f)=>a+f.lon,0)/S.length]}
   if(!p){$('#gerr').textContent='Could not place this address on the map. Use the search box or My location.';return}
   callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(c.address));
   map.setView(p,17);near();
 }
 
-function toggleMk(){showMk=!showMk;$('#bMk').classList.toggle('on',showMk);showMk?mkLayer.addTo(map):map.removeLayer(mkLayer)}
+
+// ---------- County layers (Montgomery County GIS, public) and weather ----------
+const CG='https://gis.montcopa.org/arcgis/rest/services/';
+const ADDR=CG+'HHS/OPH_EnerGov_Basemap/MapServer/3/query',PARC=CG+'Parcels/Montgomery_County_Parcels/FeatureServer/10/query';
+const ST={RD:'Road',ROAD:'Road',AVE:'Avenue',AV:'Avenue',LN:'Lane',LANE:'Lane',DR:'Drive',DRIVE:'Drive',ST:'Street',STREET:'Street',PIKE:'Pike',PK:'Pike',CIR:'Circle',CT:'Court',PL:'Place',WAY:'Way',BLVD:'Boulevard',TER:'Terrace',TERR:'Terrace',HWY:'Highway'};
+const fullAddr=a=>[a.AddNum_Pre,a.Add_Number,a.AddNum_Suf,a.St_PreDir,a.StreetName,a.St_PosTyp,a.St_PosDir].filter(Boolean).join(' ');
+async function countyPoint(address,mun){
+  const m=clean(address).toUpperCase().replace(/[.,#]/g,' ').match(/^(\d+)\s+(.+)$/);if(!m)return null;
+  let w=m[2].split(/\s+/).filter(Boolean);if(/^[NSEW]$/.test(w[0])&&w.length>1)w.shift();
+  let typ='';if(w.length>1&&ST[w[w.length-1]])typ=ST[w.pop()];
+  const name=w.join(' ').replace(/'/g,"''");if(!name)return null;
+  const q=async extra=>{try{const j=await fetch(`${ADDR}?where=${encodeURIComponent(`Add_Number=${m[1]} AND UPPER(StreetName) LIKE '${name}%'`+extra)}&outFields=*&outSR=4326&f=geojson&resultRecordCount=10`).then(r=>r.json());return j.features||[]}catch(e){return[]}};
+  let f=await q((typ?` AND St_PosTyp='${typ}'`:'')+(mun?` AND CAD_Muni='${String(mun).replace(/'/g,'')}'`:''));
+  if(!f.length&&mun)f=await q(` AND CAD_Muni='${String(mun).replace(/'/g,'')}'`);
+  if(!f.length)return null;
+  const best=f.find(x=>x.properties.LandmkName)||f[0],[x,y]=best.geometry.coordinates;
+  return {ll:[y,x],landmark:best.properties.LandmkName||null}}
+
+const LS='bafcMapLayers';let LAY={mk:true,ad:true,pa:true,wx:true};
+try{Object.assign(LAY,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+const saveLay=()=>{try{localStorage.setItem(LS,JSON.stringify(LAY))}catch(e){}};
+const adL=L.layerGroup(),paL=L.layerGroup();let cseq=0;
+async function loadCounty(){
+  const my=++cseq,b=map.getBounds(),z=map.getZoom();
+  const env=`geometry=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&f=geojson`;
+  if(LAY.pa&&z>=15){fetch(`${PARC}?${env}&outFields=TAXPIN,CALCACREAGE&resultRecordCount=1500`).then(r=>r.json()).then(j=>{if(my!==cseq)return;paL.clearLayers();
+    L.geoJSON(j,{interactive:z>=17,style:{color:'#ef6c00',weight:1.5,fill:z>=17,fillOpacity:0,opacity:.85},onEachFeature:(f,l)=>l.bindPopup(`<b>Property ${esc(f.properties.TAXPIN)}</b><br>${(+f.properties.CALCACREAGE||0).toFixed(2)} acres<br><small>Montgomery County GIS</small>`)}).addTo(paL)}).catch(()=>{})}
+  else paL.clearLayers();
+  if(LAY.ad&&z>=16){fetch(`${ADDR}?${env}&outFields=*&resultRecordCount=2000`).then(r=>r.json()).then(j=>{if(my!==cseq)return;adL.clearLayers();
+    (j.features||[]).forEach(f=>{const a=f.properties,[x,y]=f.geometry.coordinates;
+      const mk=L.circleMarker([y,x],{renderer:rend,radius:4,color:'#fff',weight:1.2,fillColor:'#1565c0',fillOpacity:1}).bindPopup(`<b>${esc(fullAddr(a))}</b>${a.LandmkName?'<br>'+esc(a.LandmkName):''}${a.Unit?'<br>Unit '+esc(a.Unit):''}<br><small>County 911 address point · ${esc(a.CAD_Muni||'')}</small>`).addTo(adL);
+      if(z>=18&&a.Add_Number)mk.bindTooltip(String(a.Add_Number),{permanent:true,direction:'right',className:'alab',offset:[3,0]})})}).catch(()=>{})}
+  else adL.clearLayers();
+}
+let ct;map.on('moveend',()=>{clearTimeout(ct);ct=setTimeout(loadCounty,250)});
+
+// Weather: NWS NEXRAD radar (Iowa Environmental Mesonet) + NWS alerts
+const FR=['m50m','m45m','m40m','m35m','m30m','m25m','m20m','m15m','m10m','m05m',''];
+const rl=FR.map(f=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${f?'-'+f:''}/{z}/{x}/{y}.png`,{opacity:0,maxNativeZoom:12,maxZoom:20,attribution:'Radar: NWS via Iowa Environmental Mesonet · Alerts: National Weather Service'}));
+const wxL=L.layerGroup();let rTimer=null;
+const frame=i=>{rl.forEach((l,j)=>l.setOpacity(j===i?.45:0));const f=FR[i];$('#rTime').textContent='Radar: '+(f?(+f.slice(1,3))+' min ago':'now')};
+$('#rPlay').onclick=()=>{if(rTimer){clearInterval(rTimer);rTimer=null;frame(FR.length-1);$('#rPlay').textContent='Play radar loop';return}
+  let i=0;frame(0);$('#rPlay').textContent='Stop';rTimer=setInterval(()=>{i=(i+1)%FR.length;frame(i)},700)};
+const sevColor=e=>/Tornado/.test(e)?'#d32f2f':/Severe Thunderstorm/.test(e)?'#ff9800':/Flood/.test(e)?'#2e7d32':/Winter|Snow|Ice|Freez|Blizzard/.test(e)?'#7b1fa2':/Wind/.test(e)?'#8d6e63':'#1565c0';
+async function loadWx(){
+  if(!LAY.wx)return;
+  try{const j=await fetch('https://api.weather.gov/alerts/active?area=PA',{headers:{Accept:'application/geo+json'}}).then(r=>r.json());
+    wxL.clearLayers();L.geoJSON({type:'FeatureCollection',features:(j.features||[]).filter(f=>f.geometry)},{style:f=>({color:sevColor(f.properties.event),weight:2,fillOpacity:.15}),
+      onEachFeature:(f,l)=>l.bindPopup(`<b>${esc(f.properties.event)}</b><br>${esc(f.properties.headline||'')}<br><small>${esc(f.properties.areaDesc||'')}</small>`)}).addTo(wxL)}catch(e){}
+  try{const h=await fetch(`https://api.weather.gov/alerts/active?point=${STATION[0]},${STATION[1]}`,{headers:{Accept:'application/geo+json'}}).then(r=>r.json());
+    const A=(h.features||[]).map(f=>f.properties);const ban=$('#wxBan');
+    if(!A.length||!LAY.wx){ban.style.display='none';return}
+    const rank=p=>/Warning/.test(p.event)?0:/Watch/.test(p.event)?1:2;A.sort((a,b)=>rank(a)-rank(b));
+    ban.className=rank(A[0])===0?'':rank(A[0])===1?'watch':'adv';ban.style.display='block';
+    ban.innerHTML=A.map(p=>esc(p.event)).filter((v,i,a)=>a.indexOf(v)===i).join(' · ')+(A[0].ends||A[0].expires?` <small>until ${new Date(A[0].ends||A[0].expires).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})}</small>`:'');
+    ban.title=A[0].headline||''}catch(e){}
+}
+setInterval(loadWx,5*60*1000);
+function applyLayers(){
+  $('#bAd').classList.toggle('on',LAY.ad);$('#bPa').classList.toggle('on',LAY.pa);$('#bWx').classList.toggle('on',LAY.wx);
+  LAY.ad?adL.addTo(map):map.removeLayer(adL);LAY.pa?paL.addTo(map):map.removeLayer(paL);
+  if(LAY.wx){rl.forEach(l=>l.addTo(map));frame(FR.length-1);wxL.addTo(map);$('#rad').style.display='flex';loadWx()}
+  else{clearInterval(rTimer);rTimer=null;$('#rPlay').textContent='Play radar loop';rl.forEach(l=>map.removeLayer(l));map.removeLayer(wxL);$('#rad').style.display='none';$('#wxBan').style.display='none'}
+  loadCounty()}
+$('#bAd').onclick=()=>{LAY.ad=!LAY.ad;saveLay();applyLayers()};
+$('#bPa').onclick=()=>{LAY.pa=!LAY.pa;saveLay();applyLayers()};
+$('#bWx').onclick=()=>{LAY.wx=!LAY.wx;saveLay();applyLayers()};
+function toggleMk(){showMk=!showMk;LAY.mk=showMk;saveLay();$('#bMk').classList.toggle('on',showMk);showMk?mkLayer.addTo(map):map.removeLayer(mkLayer)}
 $('#bMk').onclick=toggleMk;
 $('#bKey').onclick=()=>document.querySelector('.legend').classList.toggle('hide');
 $('#bSat').onclick=()=>{const on=map.hasLayer(sat);if(on){map.removeLayer(sat);streets.addTo(map)}else{map.removeLayer(streets);sat.addTo(map)}$('#bSat').classList.toggle('on',!on)};
@@ -261,6 +339,8 @@ async function start(session){
   F=[];for(let i=0;;i+=1000){const {data,error}=await sb.from('pp_features').select(cols).eq('archived',false).order('id').range(i,i+999);
     if(error){$('#near').innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return}F.push(...data);if(data.length<1000)break}
   draw();
+  if(!LAY.mk){showMk=false;$('#bMk').classList.remove('on');map.removeLayer(mkLayer)}
+  applyLayers();
   const inc=decodeURIComponent(location.hash.slice(1));if(inc)showCall(inc);
 }
 let started=false;
