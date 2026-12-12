@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Map sample: county address points and parcels</title>
+<title>Map sample: county layers, dark mode and storm overlay</title>
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
@@ -21,6 +21,8 @@ body{font:15px/1.35 Barlow,system-ui,sans-serif;display:flex;flex-direction:colu
 #map{flex:1 1 auto;min-height:320px}
 #info{background:#fff;border-top:1px solid #dde1e5;padding:10px 12px;font-size:14px;max-height:30vh;overflow:auto}
 #info b{font-size:15px}.k{display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 4px 0 10px;vertical-align:-1px}
+body.dark .ctl,body.dark #info{background:#171b20;color:#e6e9ec;border-color:#2a3038}body.dark .ctl button{background:#22282f;color:#e6e9ec;border-color:#2a3038}body.dark .ctl button.on{background:#1c4f8c;color:#fff}body.dark .ctl input{background:#22282f;color:#e6e9ec;border-color:#2a3038}
+#rad{position:absolute;right:10px;bottom:26px;z-index:800;background:#000c;color:#fff;border-radius:8px;padding:6px 10px;font:600 13px Barlow,sans-serif;display:none;gap:8px;align-items:center}#rad button{font:600 13px Barlow,sans-serif;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
 .lbl{background:none;border:0;box-shadow:none;font:600 11px Barlow,sans-serif;color:#0d3b66;text-shadow:0 0 3px #fff,0 0 3px #fff}
 .leaflet-popup-content{font:14px/1.35 Barlow,sans-serif}
 </style>
@@ -31,9 +33,12 @@ body{font:15px/1.35 Barlow,system-ui,sans-serif;display:flex;flex-direction:colu
   <button type="button" id="bA" class="on">911 address points</button>
   <button type="button" id="bP" class="on">Property lines</button>
   <button type="button" id="bS">Satellite</button>
+  <button type="button" id="bD">Dark mode</button>
+  <button type="button" id="bR">Radar</button>
+  <button type="button" id="bW">Weather alerts</button>
   <form id="f"><input id="q" placeholder="Place an address the county 911 way, e.g. 2815 Buck Rd" enterkeyhint="search"><button type="submit">Place</button></form>
 </div>
-<div id="map"></div>
+<div id="map" style="position:relative"><div id="rad"><button type="button" id="rPlay">Play loop</button><span id="rTime">Radar: now</span></div></div>
 <div id="info">Zoom in to see the layers. Blue dots: county 911 address points (tap for the address). Orange lines: property lines (tap for parcel number and acres).
  <span class="k" style="background:#111;border:2px solid #ffeb3b"></span>Address placed with the county points
  <span class="k" style="background:#9e9e9e"></span>Same address placed by OpenStreetMap (how Connect does it today)</div>
@@ -92,6 +97,40 @@ $('#f').onsubmit=async e=>{e.preventDefault();pin.clearLayers();const q=$('#q').
     if(f){const [x,y]=f.geometry.coordinates;const d=map.distance([y,x],p)*3.281;msg+=`<br><b>OpenStreetMap (today):</b> ${Math.round(d)} ft away from the county point.`}else map.setView(p,18)}
   else msg+='<br><b>OpenStreetMap (today):</b> not found.';
   $('#info').innerHTML=msg};
+
+// ---- Dark mode (Esri Dark Gray) ----
+const dark=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:16,attribution:'Esri, HERE, Garmin · county layers &copy; Montgomery County, PA GIS'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:16})]);
+let isDark=false;
+$('#bD').onclick=()=>{isDark=!isDark;document.body.classList.toggle('dark',isDark);$('#bD').classList.toggle('on',isDark);
+  [streets,sat,dark].forEach(l=>map.hasLayer(l)&&map.removeLayer(l));(isDark?dark:($('#bS').classList.contains('on')?sat:streets)).addTo(map);
+  if(isDark){$('#bS').classList.remove('on')}};
+$('#bS').addEventListener('click',()=>{if(map.hasLayer(dark)){map.removeLayer(dark);isDark=false;document.body.classList.remove('dark');$('#bD').classList.remove('on')}});
+
+// ---- Radar (Iowa Environmental Mesonet NEXRAD composite, 5-minute frames) ----
+const FR=['m50m','m45m','m40m','m35m','m30m','m25m','m20m','m15m','m10m','m05m',''];
+const rl=FR.map(f=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${f?'-'+f:''}/{z}/{x}/{y}.png`,{opacity:0,maxNativeZoom:12,maxZoom:20,attribution:'Radar: NWS NEXRAD via Iowa Environmental Mesonet'}));
+let radOn=false,timer=null,fi=FR.length-1;
+const showFrame=i=>{rl.forEach((l,j)=>l.setOpacity(j===i?.65:0));const m=FR[i];$('#rTime').textContent='Radar: '+(m?m.replace('m','').replace('m',' min ago').replace(/^0/,''):'now')};
+$('#bR').onclick=()=>{radOn=!radOn;$('#bR').classList.toggle('on',radOn);$('#rad').style.display=radOn?'flex':'none';
+  if(radOn){rl.forEach(l=>l.addTo(map));showFrame(fi=FR.length-1);if(map.getZoom()>11)map.setZoom(9)}else{clearInterval(timer);timer=null;$('#rPlay').textContent='Play loop';rl.forEach(l=>map.removeLayer(l))}};
+$('#rPlay').onclick=()=>{if(timer){clearInterval(timer);timer=null;showFrame(fi=FR.length-1);$('#rPlay').textContent='Play loop';return}
+  $('#rPlay').textContent='Stop';fi=0;showFrame(0);timer=setInterval(()=>{fi=(fi+1)%FR.length;showFrame(fi)},700)};
+
+// ---- NWS active alerts for Pennsylvania (warnings, watches, advisories) ----
+const wL=L.layerGroup();let wOn=false;
+const sevColor=e=>/Tornado/.test(e)?'#d32f2f':/Severe Thunderstorm/.test(e)?'#ff9800':/Flood/.test(e)?'#2e7d32':/Winter|Snow|Ice|Freez/.test(e)?'#7b1fa2':/Wind/.test(e)?'#a1887f':'#1565c0';
+$('#bW').onclick=async()=>{wOn=!wOn;$('#bW').classList.toggle('on',wOn);if(!wOn){map.removeLayer(wL);return}
+  wL.clearLayers().addTo(map);$('#info').textContent='Loading National Weather Service alerts…';
+  try{const j=await fetch('https://api.weather.gov/alerts/active?area=PA',{headers:{Accept:'application/geo+json'}}).then(r=>r.json());
+    const all=j.features||[],withShape=all.filter(f=>f.geometry);
+    L.geoJSON({type:'FeatureCollection',features:withShape},{style:f=>({color:sevColor(f.properties.event),weight:2,fillOpacity:.18}),
+      onEachFeature:(f,l)=>l.bindPopup(`<b>${esc(f.properties.event)}</b><br>${esc(f.properties.headline||'')}<br><small>${esc(f.properties.areaDesc||'')}</small>`)}).addTo(wL);
+    const mont=all.filter(f=>/Montgomery|Bucks|Philadelphia/.test(f.properties.areaDesc||''));
+    $('#info').innerHTML=`<b>National Weather Service, Pennsylvania:</b> ${all.length} active alert${all.length===1?'':'s'} statewide (${withShape.length} drawn as storm-based areas; county-wide ones are listed, not drawn).`+
+      (mont.length?'<br><b>Our area:</b> '+mont.map(f=>esc(f.properties.event)).filter((v,i,a)=>a.indexOf(v)===i).join(', '):'<br><b>Our area (Montgomery, Bucks, Philadelphia):</b> none right now.');
+    if(withShape.length&&map.getZoom()>9)map.setZoom(8)}
+  catch(e){$('#info').textContent='Could not load weather alerts: '+e.message}};
 }
 </script>
 </body>
