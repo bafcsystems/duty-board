@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Map sample: county address points and parcels</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* SAMPLE ONLY (12/11): public Montgomery County GIS layers, no member data. Not linked from Connect. */
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:15px/1.35 Barlow,system-ui,sans-serif;display:flex;flex-direction:column;background:#eceef1;color:#16191d}
+.top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1b2026;color:#fff;flex-wrap:wrap}
+.top img{width:34px;border-radius:7px}.top b{font:700 20px "Barlow Condensed",sans-serif;letter-spacing:.03em}.top span{color:#f4c430;font-weight:600;font-size:13px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px;background:#fff;border-bottom:1px solid #dde1e5;align-items:center}
+.ctl button{font:600 14px Barlow,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid #dde1e5;background:#eceef1;cursor:pointer;min-height:40px}
+.ctl button.on{background:#1c4f8c;border-color:#1c4f8c;color:#fff}
+.ctl form{display:flex;gap:6px;flex:1 1 280px}.ctl input{flex:1;font:16px Barlow,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid #dde1e5;min-height:40px}
+#map{flex:1 1 auto;min-height:320px}
+#info{background:#fff;border-top:1px solid #dde1e5;padding:10px 12px;font-size:14px;max-height:30vh;overflow:auto}
+#info b{font-size:15px}.k{display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 4px 0 10px;vertical-align:-1px}
+.lbl{background:none;border:0;box-shadow:none;font:600 11px Barlow,sans-serif;color:#0d3b66;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.leaflet-popup-content{font:14px/1.35 Barlow,sans-serif}
+</style>
+</head>
+<body>
+<div class="top"><img src="connect-icon.png" alt=""><b>MAP SAMPLE</b><span>Preview of county layers. Not live in Connect yet.</span></div>
+<div class="ctl">
+  <button type="button" id="bA" class="on">911 address points</button>
+  <button type="button" id="bP" class="on">Property lines</button>
+  <button type="button" id="bS">Satellite</button>
+  <form id="f"><input id="q" placeholder="Place an address the county 911 way, e.g. 2815 Buck Rd" enterkeyhint="search"><button type="submit">Place</button></form>
+</div>
+<div id="map"></div>
+<div id="info">Zoom in to see the layers. Blue dots: county 911 address points (tap for the address). Orange lines: property lines (tap for parcel number and acres).
+ <span class="k" style="background:#111;border:2px solid #ffeb3b"></span>Address placed with the county points
+ <span class="k" style="background:#9e9e9e"></span>Same address placed by OpenStreetMap (how Connect does it today)</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const G='https://gis.montcopa.org/arcgis/rest/services/';
+const ADDR=G+'HHS/OPH_EnerGov_Basemap/MapServer/3/query';
+const PARC=G+'Parcels/Montgomery_County_Parcels/FeatureServer/10/query';
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const map=L.map('map',{preferCanvas:true}).setView([40.1300,-75.0560],17);
+const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'&copy; OpenStreetMap contributors · Address points and parcels &copy; Montgomery County, PA GIS'}).addTo(map);
+const sat=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery &copy; Esri · county layers &copy; Montgomery County, PA GIS'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19})]);
+const aL=L.layerGroup().addTo(map),pL=L.layerGroup().addTo(map),pin=L.layerGroup().addTo(map);
+let showA=true,showP=true,seq=0;
+const addr=a=>[a.AddNum_Pre,a.Add_Number,a.AddNum_Suf,a.St_PreDir,a.StreetName,a.St_PosTyp,a.St_PosDir].filter(Boolean).join(' ');
+async function load(){
+  const my=++seq,b=map.getBounds(),z=map.getZoom();
+  const env=`geometry=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&f=geojson`;
+  const jobs=[];
+  if(showP&&z>=15)jobs.push(fetch(`${PARC}?${env}&outFields=TAXPIN,ALTERNATEID,CALCACREAGE&resultRecordCount=1500`).then(r=>r.json()).then(j=>{if(my!==seq)return;pL.clearLayers();
+    L.geoJSON(j,{style:{color:'#ef6c00',weight:2,fill:true,fillOpacity:0},onEachFeature:(f,l)=>l.bindPopup(`<b>Parcel ${esc(f.properties.TAXPIN)}</b><br>Map ID ${esc(f.properties.ALTERNATEID)}<br>${(+f.properties.CALCACREAGE||0).toFixed(2)} acres`)}).addTo(pL)}).catch(()=>{}));
+  else pL.clearLayers();
+  if(showA&&z>=16)jobs.push(fetch(`${ADDR}?${env}&outFields=*&resultRecordCount=2000`).then(r=>r.json()).then(j=>{if(my!==seq)return;aL.clearLayers();
+    (j.features||[]).forEach(f=>{const a=f.properties,[x,y]=f.geometry.coordinates;
+      const m=L.circleMarker([y,x],{radius:5,color:'#fff',weight:1.5,fillColor:'#1565c0',fillOpacity:1}).bindPopup(`<b>${esc(addr(a))}</b>${a.LandmkName?'<br>'+esc(a.LandmkName):''}${a.Unit?'<br>Unit '+esc(a.Unit):''}<br>CAD town: ${esc(a.CAD_Muni)}<br><small>County 911 point, updated ${a.DateUpdate?new Date(a.DateUpdate).toLocaleDateString():'?'}</small>`).addTo(aL);
+      if(z>=18)m.bindTooltip(String(a.Add_Number||''),{permanent:true,direction:'right',className:'lbl',offset:[4,0]})})}).catch(()=>{}));
+  else aL.clearLayers();
+  await Promise.all(jobs);
+  $('#bA').title=z<16?'Zoom in closer to see address points':'';$('#bP').title=z<15?'Zoom in closer to see property lines':'';
+}
+let t;map.on('moveend',()=>{clearTimeout(t);t=setTimeout(load,250)});load();
+$('#bA').onclick=()=>{showA=!showA;$('#bA').classList.toggle('on',showA);load()};
+$('#bP').onclick=()=>{showP=!showP;$('#bP').classList.toggle('on',showP);load()};
+$('#bS').onclick=()=>{const on=map.hasLayer(sat);if(on){map.removeLayer(sat);streets.addTo(map)}else{map.removeLayer(streets);sat.addTo(map)}$('#bS').classList.toggle('on',!on)};
+
+// Place an address both ways, to compare
+const TYPES={RD:'Road',ROAD:'Road',AVE:'Avenue',AV:'Avenue',LN:'Lane',DR:'Drive',ST:'Street',PIKE:'Pike',PK:'Pike',CIR:'Circle',CT:'Court',PL:'Place',WAY:'Way',BLVD:'Boulevard',TER:'Terrace'};
+$('#f').onsubmit=async e=>{e.preventDefault();pin.clearLayers();const q=$('#q').value.trim();if(!q)return;
+  const m=q.toUpperCase().replace(/[.,]/g,' ').match(/^(\d+)\s+(.+?)\s*$/);if(!m){$('#info').textContent='Type a street address, e.g. 2815 Buck Rd.';return}
+  const words=m[2].split(/\s+/);let typ='';if(words.length>1&&TYPES[words[words.length-1]]){typ=TYPES[words.pop()]}
+  const name=words.join(' ').replace(/'/g,"''");
+  const where=`Add_Number=${m[1]} AND UPPER(StreetName) LIKE '${name}%'`+(typ?` AND St_PosTyp='${typ}'`:'');
+  const [c,o]=await Promise.all([
+    fetch(`${ADDR}?where=${encodeURIComponent(where)}&outFields=*&outSR=4326&f=geojson&resultRecordCount=5`).then(r=>r.json()).catch(()=>({})),
+    fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&viewbox=-75.30,40.26,-74.90,40.00&bounded=1&q='+encodeURIComponent(q+', PA')).then(r=>r.json()).catch(()=>[])]);
+  const f=(c.features||[])[0];let msg='';
+  if(f){const [x,y]=f.geometry.coordinates,a=f.properties;
+    L.marker([y,x],{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(pin).bindPopup('County 911 point: '+esc(addr(a)));
+    msg=`<b>County 911:</b> ${esc(addr(a))}${a.LandmkName?' ('+esc(a.LandmkName)+')':''}, ${esc(a.CAD_Muni)}`+((c.features||[]).length>1?` <small>(${c.features.length} matches; showing the first)</small>`:'');
+    map.setView([y,x],18)}else msg='<b>County 911:</b> no match. Try the full street name.';
+  if(o&&o[0]){const p=[+o[0].lat,+o[0].lon];L.circleMarker(p,{radius:9,color:'#fff',weight:3,fillColor:'#9e9e9e',fillOpacity:1}).addTo(pin).bindPopup('OpenStreetMap lookup (today)');
+    if(f){const [x,y]=f.geometry.coordinates;const d=map.distance([y,x],p)*3.281;msg+=`<br><b>OpenStreetMap (today):</b> ${Math.round(d)} ft away from the county point.`}else map.setView(p,18)}
+  else msg+='<br><b>OpenStreetMap (today):</b> not found.';
+  $('#info').innerHTML=msg};
+}
+</script>
+</body>
+</html>
