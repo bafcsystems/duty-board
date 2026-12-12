@@ -30,6 +30,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 #near{background:var(--card);border-top:1px solid var(--line);max-height:34vh;overflow:auto}
 #near.small{max-height:none;overflow:visible}#near.small .row:not(.first),#near.small h3.mk,#near.small .row.mkr{display:none}
 #near.off{display:none}
+#nBack{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:800;font:700 15px Barlow,sans-serif;background:var(--red);color:#fff;border:0;border-radius:10px;padding:10px 14px;min-height:44px;box-shadow:0 2px 8px #0006;cursor:pointer}
 #near .nh{display:flex;align-items:center;gap:8px;padding-right:8px}#near .nh h3{flex:1}
 #near .nh button{font:600 13px Barlow,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 10px;min-height:36px;cursor:pointer}
 #near h3{margin:0;padding:8px 12px 4px;font:700 15px Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
@@ -66,7 +67,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
   <button type="button" id="bAd" class="on">911 addresses</button>
   <button type="button" id="bPa" class="on">Property lines</button>
   <button type="button" id="bWx" class="on">Weather</button>
-  <button type="button" id="bNr" class="on">Nearest list</button>
+  <button type="button" id="bNr" class="on">Nearest hydrants</button>
   <button type="button" id="bSat">Satellite</button>
   <button type="button" id="bMe">My location</button>
   <button type="button" id="bKey">Key</button>
@@ -74,7 +75,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
   <form id="fS"><input type="search" id="q" placeholder="Go to address, hydrant number or marker" enterkeyhint="search"><button type="submit">Go</button></form>
 </div>
 <div id="wxBan" style="display:none"></div>
-<div id="map" style="position:relative"><div id="rad"><button type="button" id="rPlay">Play radar loop</button><span id="rTime">Radar: now</span></div></div>
+<div id="map" style="position:relative"><button type="button" id="nBack" style="display:none">Show nearest hydrants</button><div id="rad"><button type="button" id="rPlay">Play radar loop</button><span id="rTime">Radar: now</span></div></div>
 <div id="near"><div class="msg" id="st">Loading…</div></div>
 <div id="ed" style="display:none">
   <h3 id="edT">Add a pin</h3>
@@ -149,7 +150,7 @@ function draw(){
 
 let NEAR='full';try{NEAR=localStorage.getItem('bafcMapNear')||'full'}catch(e){}
 function setNear(v){NEAR=v;try{localStorage.setItem('bafcMapNear',v)}catch(e){}
-  const n=$('#near');n.classList.toggle('small',v==='small');n.classList.toggle('off',v==='off');$('#bNr').classList.toggle('on',v!=='off');
+  const n=$('#near');n.classList.toggle('small',v==='small');n.classList.toggle('off',v==='off');$('#bNr').classList.toggle('on',v!=='off');$('#nBack').style.display=v==='off'?'block':'none';
   const b=$('#nSz');if(b)b.textContent=v==='small'?'Show more':'Show less';setTimeout(()=>map.invalidateSize(),50)}
 function near(){
   const at=callPt||(meMk&&meMk.getLatLng()&&[meMk.getLatLng().lat,meMk.getLatLng().lng])||map.getCenter()&&[map.getCenter().lat,map.getCenter().lng];
@@ -273,6 +274,7 @@ $('#bAd').onclick=()=>{LAY.ad=!LAY.ad;saveLay();applyLayers()};
 $('#bPa').onclick=()=>{LAY.pa=!LAY.pa;saveLay();applyLayers()};
 $('#bWx').onclick=()=>{LAY.wx=!LAY.wx;saveLay();applyLayers()};
 $('#bNr').onclick=()=>setNear(NEAR==='off'?'full':'off');
+$('#nBack').onclick=()=>setNear('full');
 function toggleMk(){showMk=!showMk;LAY.mk=showMk;saveLay();$('#bMk').classList.toggle('on',showMk);showMk?mkLayer.addTo(map):map.removeLayer(mkLayer)}
 $('#bMk').onclick=toggleMk;
 $('#bKey').onclick=()=>document.querySelector('.legend').classList.toggle('hide');
