@@ -102,6 +102,7 @@ input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border:1
 textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
 .checks{display:flex;flex-wrap:wrap;gap:8px 18px}.checks label{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:15px}
 .checks input{min-height:0;width:20px;height:20px}
+.ntab{border-collapse:collapse;width:100%;margin-top:8px;font-size:15px}.ntab th{font-weight:600;font-size:13px;color:var(--mute,#666);padding:4px 6px;text-align:center}.ntab td{padding:8px 6px;border-top:1px solid var(--line)}.ntab td:not(:first-child){text-align:center;width:62px}.ntab input{min-height:0;width:22px;height:22px}.ntab .soon{font-weight:400;font-size:11px}.ntab tr.off td:first-child{opacity:.55}
 .res{grid-column:1/-1;background:var(--alt);border-radius:6px;padding:10px 12px;font-size:14px}.res b{display:block;margin-bottom:4px}
 .tabs .cnt{background:var(--red);color:#fff;border-radius:9px;font-size:12px;padding:0 6px;margin-left:4px}
 @media(max-width:600px){.ctl{justify-content:flex-start}.row{grid-template-columns:40px minmax(0,1fr)}.av{width:40px;height:40px}.st{grid-column:2;text-align:left}form{grid-template-columns:minmax(0,1fr)}.nm{font-size:18px}.tabs .sp{margin-left:0}}
@@ -187,20 +188,21 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
       </form>
       <form id="mPrefs" class="hide" novalidate>
         <h3>My alerts</h3>
-        <div class="full checks" style="flex-direction:column;gap:12px">
-          <label><input type="checkbox" id="pEmail"> Email me messages</label>
-          <label><input type="checkbox" id="pSms"> Text me messages</label>
-          <label><input type="checkbox" id="pPush"> Push alerts on my devices</label>
+        <div class="full"><b>How you get each kind of notice</b>
+          <table class="ntab" id="nGrid">
+            <thead><tr><th></th><th>Push</th><th>Email</th><th>Text<br><span class="soon">coming soon</span></th></tr></thead>
+            <tbody>
+              <tr data-t="ems"><td>EMS dispatch</td></tr>
+              <tr data-t="fire"><td>Fire dispatch</td></tr>
+              <tr data-t="messages"><td>Messages</td></tr>
+              <tr data-t="reminders"><td>Event reminders<br><span class="note" style="padding:0">training, meetings, BOD, events you are invited to</span></td></tr>
+              <tr data-t="weather"><td>Weather warnings and watches</td></tr>
+              <tr data-t="station" class="hide" id="nStation"><td>Station alerts (officers)<br><span class="note" style="padding:0">no ambulance in service</span></td></tr>
+            </tbody></table>
+          <p class="note" id="pDispNote" style="padding:4px 0 0"></p>
+          <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="pDigest"> Weekly digest email (Monday 0800: call counts and the week's events)</label></div>
+          <p class="note" style="padding:4px 0 0">Push needs alerts turned on for this device (bottom of this page). Dispatch emails can lag a minute or two behind push, so use push for calls.</p>
         </div>
-        <div class="full" style="border-top:1px solid var(--line);padding-top:10px"><b>Alerts</b>
-          <div class="checks" style="flex-direction:column;gap:12px;margin-top:8px">
-            <label id="pDispWrap"><input type="checkbox" id="pEms"> EMS dispatch alerts</label>
-            <label id="pDispWrap2"><input type="checkbox" id="pFire"> Fire dispatch alerts</label>
-            <p class="note" id="pDispNote" style="padding:0"></p>
-            <label><input type="checkbox" id="pWx"> Weather warnings and watches</label>
-            <label><input type="checkbox" id="pRem"> Event reminders (training, meetings, BOD, events you are invited to)</label>
-            <label><input type="checkbox" id="pDigest"> Weekly digest email (Monday 0800: call counts and the week's events)</label>
-          </div></div>
         <div class="full"><b>Quiet hours</b> <span class="note" style="padding:0">Alerts and pushes wait until quiet hours end, unless the sender marks a message to go through. Email is not affected.</span>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
             <label style="display:flex;flex-direction:row;align-items:center;gap:6px">From <input type="time" id="pQs"></label>
@@ -692,23 +694,30 @@ $('#mNew').addEventListener('submit',async e=>{e.preventDefault();$('#mErr').tex
 
 // my alerts
 async function loadPrefs(){
-  const {data}=await sb.rpc('my_contact_settings');const p=data||{};
-  $('#pEmail').checked=p.email_on!==false;$('#pSms').checked=!!p.sms_on;$('#pPush').checked=p.push_on!==false;
+  const [{data},{data:nt}]=await Promise.all([sb.rpc('my_contact_settings'),sb.rpc('my_notify')]);const p=data||{},n=nt||{};
   $('#pMobileNow').textContent=p.mobile_last4?`(on file: ending ${p.mobile_last4})`:'(none on file)';
-  $('#pEms').checked=!!p.alert_ems;$('#pFire').checked=!!p.alert_fire;$('#pWx').checked=!!p.alert_weather;$('#pDigest').checked=!!p.digest_on;$('#pRem').checked=p.reminders_on!==false;
+  $('#pDigest').checked=!!p.digest_on;
   $('#pQs').value=p.quiet_start||'';$('#pQe').value=p.quiet_end||'';
-  ['pEms','pFire'].forEach(id=>$('#'+id).disabled=!p.dispatch_allowed);
-  $('#pDispNote').textContent=p.dispatch_allowed?'Tap a dispatch alert to open the call page, with directions and an I\'m responding button.':'Dispatch alerts are being tested and will open to members soon.';
-  if(access.alerts_on===false){$('#pDispNote').textContent='Call alerts are turned off for your account by an admin. You can still see calls on the board.';['#pEms','#pFire'].forEach(x=>{$(x).checked=false;$(x).disabled=true})}
+  const dispOff=!p.dispatch_allowed||access.alerts_on===false;
+  $('#nStation').classList.toggle('hide',!(officer()||canSilence));
+  document.querySelectorAll('#nGrid tbody tr').forEach(tr=>{const t=tr.dataset.t,v=n[t]||{},off=dispOff&&(t==='ems'||t==='fire');
+    tr.querySelectorAll('td:not(:first-child)').forEach(td=>td.remove());
+    tr.insertAdjacentHTML('beforeend',['push','email'].map(c=>`<td><input type="checkbox" data-c="${c}" aria-label="${t} ${c}" ${v[c]&&!off?'checked':''} ${off?'disabled':''}></td>`).join('')+`<td><input type="checkbox" disabled aria-label="${t} text, coming soon"></td>`);
+    tr.classList.toggle('off',off)});
+  $('#pDispNote').textContent=access.alerts_on===false?'Call alerts are turned off for your account by an admin. You can still see calls on the board.'
+    :p.dispatch_allowed?'Tap a dispatch alert to open the call page, with directions and an I\'m responding button.':'Dispatch alerts are being tested and will open to members soon.';
   pushStatus(p.push_devices||0);
 }
 $('#mPrefs').addEventListener('submit',async e=>{e.preventDefault();$('#pErr').textContent='';
-  const {error}=await sb.rpc('set_my_contact_settings',{p_email_on:$('#pEmail').checked,p_sms_on:$('#pSms').checked,p_push_on:$('#pPush').checked,p_mobile:$('#pMobile').value.trim()||null});
-  if(error){$('#pErr').textContent=error.message;return}
   if(($('#pQs').value&&!$('#pQe').value)||(!$('#pQs').value&&$('#pQe').value)){$('#pErr').textContent='Set both quiet-hours times, or neither.';return}
-  const r2=await sb.rpc('set_my_alert_settings',{p_alert_ems:$('#pEms').checked,p_alert_fire:$('#pFire').checked,p_alert_weather:$('#pWx').checked,p_digest_on:$('#pDigest').checked,p_quiet_start:$('#pQs').value,p_quiet_end:$('#pQe').value});
+  const grid={};document.querySelectorAll('#nGrid tbody tr').forEach(tr=>{const t=tr.dataset.t;grid[t]={};tr.querySelectorAll('input[data-c]').forEach(i=>grid[t][i.dataset.c]=i.checked)});
+  const r1=await sb.rpc('set_my_notify',{p:grid});if(r1.error){$('#pErr').textContent=r1.error.message;return}
+  const mob=$('#pMobile').value.trim();
+  if(mob){const r0=await sb.rpc('my_contact_settings');const c=r0.data||{};
+    const {error}=await sb.rpc('set_my_contact_settings',{p_email_on:grid.messages.email,p_sms_on:!!c.sms_on,p_push_on:grid.messages.push,p_mobile:mob});if(error){$('#pErr').textContent=error.message;return}}
+  const r0=await sb.rpc('my_contact_settings');const c=r0.data||{};
+  const r2=await sb.rpc('set_my_alert_settings',{p_alert_ems:!!c.alert_ems,p_alert_fire:!!c.alert_fire,p_alert_weather:!!c.alert_weather,p_digest_on:$('#pDigest').checked,p_quiet_start:$('#pQs').value,p_quiet_end:$('#pQe').value});
   if(r2.error){$('#pErr').textContent=r2.error.message;return}
-  const r3=await sb.rpc('set_my_reminders',{p_on:$('#pRem').checked});if(r3.error){$('#pErr').textContent=r3.error.message;return}
   $('#pMobile').value='';$('#pErr').style.color='#2f8f4e';$('#pErr').textContent='Saved.';setTimeout(()=>{$('#pErr').textContent='';$('#pErr').style.color=''},2500);loadPrefs()});
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 async function pushStatus(devices){
