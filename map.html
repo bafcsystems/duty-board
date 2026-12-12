@@ -121,7 +121,7 @@ const sat=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})]);
 const hyLayer=L.layerGroup().addTo(map),mkLayer=L.layerGroup().addTo(map);
 const rend=L.canvas({padding:.5});
-const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend'+(innerWidth<700?' hide':''));d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div><div><span style="background:#1565c0;border-radius:50%;width:8px;height:8px"></span>County 911 address</div><div><span style="background:none;border:2px solid #ef6c00;border-radius:0"></span>Property line</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
+const lg=L.control({position:'bottomleft'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend'+(innerWidth<700?' hide':''));d.innerHTML='<div><span style="background:#d32f2f;border-radius:50%"></span>Hydrant (hydrant icon when zoomed in)</div><div><span style="background:#7b1fa2;border-radius:50%"></span>Private hydrant / other</div><div><span style="background:#8a9096;border-radius:50%"></span>Out of service</div><div><span style="background:#1565c0;border-radius:50%;width:8px;height:8px"></span>County 911 address</div><div><span style="background:none;border:2px solid #ef6c00;border-radius:0"></span>Property line</div>'+CAT.map(c=>`<div><span style="background:${c[1]}"></span>${c[3]}</div>`).join('');return d};lg.addTo(map);
 
 function dist(a,b){const R=20902231,la=a[0]*Math.PI/180,lb=b[0]*Math.PI/180,dl=(b[0]-a[0])*Math.PI/180,dn=(b[1]-a[1])*Math.PI/180;
   const h=Math.sin(dl/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))} // feet
@@ -136,16 +136,28 @@ function popup(f){
     ${dl('Out of service note',f.status==='out'?f.status_note:'')}${dl('Location',f.location)}${dl('Cross street',f.cross_street)}${dl('Flow',f.flow)}${dl('Details',f.details)}${dl('Notes',f.notes)}
     ${dl('Source',f.source+(f.verified_at?' · checked '+f.verified_at:''))}</dl>${btn}</div>`}
 
+const HYD=c=>`<svg width="24" height="28" viewBox="0 0 24 28" aria-hidden="true" style="filter:drop-shadow(0 1px 1.5px #000a)"><g fill="${c}" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"><path d="M8 7a4 4 0 0 1 8 0z"/><rect x="6.5" y="7" width="11" height="2.6" rx="1"/><rect x="3" y="12.3" width="5" height="4.2" rx="1"/><rect x="16" y="12.3" width="5" height="4.2" rx="1"/><rect x="8" y="9.6" width="8" height="13"/><rect x="6" y="22.4" width="12" height="3" rx="1"/></g><circle cx="12" cy="14.4" r="1.9" fill="#fff"/></svg>`;
+const hydColor=f=>f.status==='out'?'#8a9096':(f.type==='Hydrant'?'#d32f2f':'#7b1fa2');
+const iconL=L.layerGroup();
+function hydRefresh(){
+  if(map.getZoom()>=16){if(map.hasLayer(hyLayer))map.removeLayer(hyLayer);if(!map.hasLayer(iconL))iconL.addTo(map);
+    const b=map.getBounds().pad(.3);iconL.clearLayers();
+    F.forEach(f=>{if(f.kind!=='hydrant'||!b.contains([f.lat,f.lon]))return;
+      f.im=L.marker([f.lat,f.lon],{icon:L.divIcon({className:'',html:HYD(hydColor(f)),iconSize:[24,28],iconAnchor:[12,16]}),keyboard:false,title:f.label||'Hydrant'}).bindPopup(()=>popup(f)).addTo(iconL)})}
+  else{if(map.hasLayer(iconL))map.removeLayer(iconL);if(!map.hasLayer(hyLayer))hyLayer.addTo(map)}}
+map.on('zoomend moveend',hydRefresh);
+function openAt(f,z){if(f.kind==='marker'&&!showMk)toggleMk();map.setView([f.lat,f.lon],z||Math.max(map.getZoom(),18),{animate:false});hydRefresh();
+  (f.kind==='hydrant'&&f.im&&iconL.hasLayer(f.im)?f.im:f.m).openPopup()}
 function draw(){
-  hyLayer.clearLayers();mkLayer.clearLayers();
+  hyLayer.clearLayers();mkLayer.clearLayers();iconL.clearLayers();
   F.forEach(f=>{
     if(f.kind==='hydrant'){
-      f.m=L.circleMarker([f.lat,f.lon],{renderer:rend,radius:7,weight:2,color:'#fff',fillColor:f.status==='out'?'#8a9096':(f.type==='Hydrant'?'#d32f2f':'#7b1fa2'),fillOpacity:1}).bindPopup(()=>popup(f)).addTo(hyLayer);
+      f.m=L.circleMarker([f.lat,f.lon],{renderer:rend,radius:7,weight:2,color:'#fff',fillColor:hydColor(f),fillOpacity:1}).bindPopup(()=>popup(f)).addTo(hyLayer);
     }else{
       const c=cat(f.type);
       f.m=L.marker([f.lat,f.lon],{icon:L.divIcon({className:'',html:`<div class="mk" style="background:${c[1]}">${c[2]}</div>`,iconSize:[22,22],iconAnchor:[11,11]})}).bindPopup(()=>popup(f)).addTo(mkLayer);
     }});
-  near();
+  hydRefresh();near();
 }
 
 let NEAR='full';try{NEAR=localStorage.getItem('bafcMapNear')||'full'}catch(e){}
@@ -160,7 +172,7 @@ function near(){
   $('#near').innerHTML=`<div class="nh"><h3>Nearest hydrants to ${from}</h3><button type="button" id="nSz">${NEAR==='small'?'Show more':'Show less'}</button><button type="button" id="nX" aria-label="Hide nearest list">Hide</button></div>`+H.map(({f,d},i)=>`<div class="row${i===0?' first':''}" data-id="${f.id}"><span class="dot${f.status==='out'?' out':''}"></span><div><b>${esc(f.label||'Hydrant')}</b>${f.status==='out'?' <span class="oos">OUT</span>':''}<small>${esc(f.location||f.mun||'')}${f.flow?' · '+esc(f.flow):''}</small></div><span class="d">${ft(d)} ${dir(at,[f.lat,f.lon])}</span></div>`).join('')
    +(M.length?`<h3 class="mk">Pre-plan markers within 500 ft</h3>`+M.map(({f,d})=>{const c=cat(f.type);return `<div class="row mkr" data-id="${f.id}"><span class="tag" style="background:${c[1]}">${c[2]}</span><div><b>${esc(f.type)}</b><small>${esc(f.notes||f.label||f.location||'')}</small></div><span class="d">${ft(d)}</span></div>`}).join(''):'');
   $('#nSz').onclick=()=>setNear(NEAR==='small'?'full':'small');$('#nX').onclick=()=>setNear('off');
-  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>{const f=F.find(x=>x.id===r.dataset.id);if(!f)return;if(f.kind==='marker'&&!showMk)toggleMk();map.setView([f.lat,f.lon],Math.max(map.getZoom(),18));f.m.openPopup()});
+  document.querySelectorAll('.row').forEach(r=>r.onclick=()=>{const f=F.find(x=>x.id===r.dataset.id);if(!f)return;openAt(f)});
 }
 
 async function setStatus(id,st){
@@ -291,8 +303,8 @@ $('#bMe').onclick=()=>{
 };
 $('#fS').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;
   const U=q.toUpperCase(),hit=F.find(f=>(f.label||'').toUpperCase()===U)||F.find(f=>((f.label||'')+' '+(f.location||'')+' '+(f.notes||'')).toUpperCase().includes(U));
-  if(hit&&!/^\d+\s+\D/.test(q)){map.setView([hit.lat,hit.lon],18);hit.m.openPopup();return}
-  const p=await geocode(q,'');if(p){map.setView(p,18);if(!callPt)setTimeout(near,300)}else if(hit){map.setView([hit.lat,hit.lon],18);hit.m.openPopup()}else alert('Not found.')};
+  if(hit&&!/^\d+\s+\D/.test(q)){openAt(hit,18);return}
+  const p=await geocode(q,'');if(p){map.setView(p,18);if(!callPt)setTimeout(near,300)}else if(hit){openAt(hit,18)}else alert('Not found.')};
 map.on('moveend',()=>{if(!callPt&&!meMk)near()});
 
 
@@ -341,7 +353,7 @@ $('#edSave').onclick=async()=>{if(!edPin){$('#edErr').textContent='Place the pin
   $('#edSave').disabled=false;
   if(r.error){$('#edErr').textContent=r.error.message;return}
   if(edF)Object.assign(F.find(x=>x.id===edF.id),row);else F.push({...row,id:r.data.id,source:'Field (Connect)',status_note:null,cross_street:null,mun:null});
-  const id=r.data.id;edClose();draw();const f=F.find(x=>x.id===id);if(f){if(f.kind==='marker'&&!showMk)toggleMk();f.m.openPopup()}};
+  const id=r.data.id;edClose();draw();const f=F.find(x=>x.id===id);if(f)openAt(f)};
 async function start(session){
   if(!session){$('#near').innerHTML='<div class="msg">Sign in to <a href="./">BAFC Connect</a> first, then open the map again.</div>';return}
   const [{data:id},{data:ad}]=await Promise.all([sb.rpc('my_member_id'),sb.rpc('is_admin')]);
