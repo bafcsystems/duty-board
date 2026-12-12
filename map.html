@@ -237,6 +237,7 @@ LAY.ad=true;  // county 911 addresses are always on (Fred 12/11)
 const saveLay=()=>{try{localStorage.setItem(LS,JSON.stringify(LAY))}catch(e){}};
 map.createPane('parcels');map.getPane('parcels').style.zIndex=350;  // under hydrants, markers and address dots
 const paR=L.svg({pane:'parcels'});
+const adR=L.canvas({padding:.5,tolerance:10});  // address dots: easy to tap on a phone
 const adL=L.layerGroup(),paL=L.layerGroup();let cseq=0;
 async function loadCounty(){
   const my=++cseq,b=map.getBounds(),z=map.getZoom();
@@ -246,7 +247,7 @@ async function loadCounty(){
   else paL.clearLayers();
   if(LAY.ad&&z>=16){fetch(`${ADDR}?${env}&outFields=*&resultRecordCount=2000`).then(r=>r.json()).then(j=>{if(my!==cseq)return;adL.clearLayers();
     (j.features||[]).forEach(f=>{const a=f.properties,[x,y]=f.geometry.coordinates;
-      const mk=L.circleMarker([y,x],{renderer:rend,radius:4,color:'#fff',weight:1.2,fillColor:'#1565c0',fillOpacity:1}).bindPopup(`<b>${esc(fullAddr(a))}</b>${a.LandmkName?'<br>'+esc(a.LandmkName):''}${a.Unit?'<br>Unit '+esc(a.Unit):''}<br><small>County 911 address point · ${esc(a.CAD_Muni||'')}</small>`).addTo(adL);
+      const mk=L.circleMarker([y,x],{renderer:adR,radius:5,color:'#fff',weight:1.2,fillColor:'#1565c0',fillOpacity:1}).bindPopup(`<b>${esc(fullAddr(a))}</b>${a.LandmkName?'<br>'+esc(a.LandmkName):''}${a.Unit?'<br>Unit '+esc(a.Unit):''}<br><small>County 911 address point · ${esc(a.CAD_Muni||'')}</small>`).addTo(adL);
       if(z>=18&&a.Add_Number)mk.bindTooltip(String(a.Add_Number),{permanent:true,direction:'right',className:'alab',offset:[3,0]})})}).catch(()=>{})}
   else adL.clearLayers();
 }
