@@ -192,7 +192,7 @@ async function showCall(inc){
     if(S.length&&(!p||dist(p,[S[0].lat,S[0].lon])<2500))p=[S.reduce((a,f)=>a+f.lat,0)/S.length,S.reduce((a,f)=>a+f.lon,0)/S.length]}
   if(!p){$('#gerr').textContent='Could not place this address on the map. Use the search box or My location.';return}
   callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(c.address));
-  map.setView(p,17);near();
+  map.invalidateSize();map.setView(p,17);near();
 }
 
 
