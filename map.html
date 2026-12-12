@@ -28,6 +28,10 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 .ctl form{display:flex;gap:6px;flex:1 1 240px}.ctl input[type=search]{flex:1;font:16px Barlow,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
 #map{flex:1 1 auto;min-height:300px}
 #near{background:var(--card);border-top:1px solid var(--line);max-height:34vh;overflow:auto}
+#near.small{max-height:none;overflow:visible}#near.small .row:not(.first),#near.small h3.mk,#near.small .row.mkr{display:none}
+#near.off{display:none}
+#near .nh{display:flex;align-items:center;gap:8px;padding-right:8px}#near .nh h3{flex:1}
+#near .nh button{font:600 13px Barlow,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 10px;min-height:36px;cursor:pointer}
 #near h3{margin:0;padding:8px 12px 4px;font:700 15px Barlow,sans-serif;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
 .row{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
 .row .d{margin-left:auto;font-weight:700;white-space:nowrap}.row small{display:block;color:var(--mute)}
@@ -62,6 +66,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
   <button type="button" id="bAd" class="on">911 addresses</button>
   <button type="button" id="bPa" class="on">Property lines</button>
   <button type="button" id="bWx" class="on">Weather</button>
+  <button type="button" id="bNr" class="on">Nearest list</button>
   <button type="button" id="bSat">Satellite</button>
   <button type="button" id="bMe">My location</button>
   <button type="button" id="bKey">Key</button>
@@ -142,13 +147,18 @@ function draw(){
   near();
 }
 
+let NEAR='full';try{NEAR=localStorage.getItem('bafcMapNear')||'full'}catch(e){}
+function setNear(v){NEAR=v;try{localStorage.setItem('bafcMapNear',v)}catch(e){}
+  const n=$('#near');n.classList.toggle('small',v==='small');n.classList.toggle('off',v==='off');$('#bNr').classList.toggle('on',v!=='off');
+  const b=$('#nSz');if(b)b.textContent=v==='small'?'Show more':'Show less';setTimeout(()=>map.invalidateSize(),50)}
 function near(){
   const at=callPt||(meMk&&meMk.getLatLng()&&[meMk.getLatLng().lat,meMk.getLatLng().lng])||map.getCenter()&&[map.getCenter().lat,map.getCenter().lng];
   const from=callPt?'the call':meMk?'you':'map center';
   const H=F.filter(f=>f.kind==='hydrant').map(f=>({f,d:dist(at,[f.lat,f.lon])})).sort((a,b)=>a.d-b.d).slice(0,6);
   const M=F.filter(f=>f.kind==='marker').map(f=>({f,d:dist(at,[f.lat,f.lon])})).filter(x=>x.d<500).sort((a,b)=>a.d-b.d).slice(0,12);
-  $('#near').innerHTML=`<h3>Nearest hydrants to ${from}</h3>`+H.map(({f,d})=>`<div class="row" data-id="${f.id}"><span class="dot${f.status==='out'?' out':''}"></span><div><b>${esc(f.label||'Hydrant')}</b>${f.status==='out'?' <span class="oos">OUT</span>':''}<small>${esc(f.location||f.mun||'')}${f.flow?' · '+esc(f.flow):''}</small></div><span class="d">${ft(d)} ${dir(at,[f.lat,f.lon])}</span></div>`).join('')
-   +(M.length?`<h3>Pre-plan markers within 500 ft</h3>`+M.map(({f,d})=>{const c=cat(f.type);return `<div class="row" data-id="${f.id}"><span class="tag" style="background:${c[1]}">${c[2]}</span><div><b>${esc(f.type)}</b><small>${esc(f.notes||f.label||f.location||'')}</small></div><span class="d">${ft(d)}</span></div>`}).join(''):'');
+  $('#near').innerHTML=`<div class="nh"><h3>Nearest hydrants to ${from}</h3><button type="button" id="nSz">${NEAR==='small'?'Show more':'Show less'}</button><button type="button" id="nX" aria-label="Hide nearest list">Hide</button></div>`+H.map(({f,d},i)=>`<div class="row${i===0?' first':''}" data-id="${f.id}"><span class="dot${f.status==='out'?' out':''}"></span><div><b>${esc(f.label||'Hydrant')}</b>${f.status==='out'?' <span class="oos">OUT</span>':''}<small>${esc(f.location||f.mun||'')}${f.flow?' · '+esc(f.flow):''}</small></div><span class="d">${ft(d)} ${dir(at,[f.lat,f.lon])}</span></div>`).join('')
+   +(M.length?`<h3 class="mk">Pre-plan markers within 500 ft</h3>`+M.map(({f,d})=>{const c=cat(f.type);return `<div class="row mkr" data-id="${f.id}"><span class="tag" style="background:${c[1]}">${c[2]}</span><div><b>${esc(f.type)}</b><small>${esc(f.notes||f.label||f.location||'')}</small></div><span class="d">${ft(d)}</span></div>`}).join(''):'');
+  $('#nSz').onclick=()=>setNear(NEAR==='small'?'full':'small');$('#nX').onclick=()=>setNear('off');
   document.querySelectorAll('.row').forEach(r=>r.onclick=()=>{const f=F.find(x=>x.id===r.dataset.id);if(!f)return;if(f.kind==='marker'&&!showMk)toggleMk();map.setView([f.lat,f.lon],Math.max(map.getZoom(),18));f.m.openPopup()});
 }
 
@@ -262,6 +272,7 @@ function applyLayers(){
 $('#bAd').onclick=()=>{LAY.ad=!LAY.ad;saveLay();applyLayers()};
 $('#bPa').onclick=()=>{LAY.pa=!LAY.pa;saveLay();applyLayers()};
 $('#bWx').onclick=()=>{LAY.wx=!LAY.wx;saveLay();applyLayers()};
+$('#bNr').onclick=()=>setNear(NEAR==='off'?'full':'off');
 function toggleMk(){showMk=!showMk;LAY.mk=showMk;saveLay();$('#bMk').classList.toggle('on',showMk);showMk?mkLayer.addTo(map):map.removeLayer(mkLayer)}
 $('#bMk').onclick=toggleMk;
 $('#bKey').onclick=()=>document.querySelector('.legend').classList.toggle('hide');
@@ -340,7 +351,7 @@ async function start(session){
     if(error){$('#near').innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return}F.push(...data);if(data.length<1000)break}
   draw();
   if(!LAY.mk){showMk=false;$('#bMk').classList.remove('on');map.removeLayer(mkLayer)}
-  applyLayers();
+  applyLayers();setNear(NEAR);
   const inc=decodeURIComponent(location.hash.slice(1));if(inc)showCall(inc);
 }
 let started=false;
