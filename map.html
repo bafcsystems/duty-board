@@ -64,7 +64,6 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 <div id="call"></div>
 <div class="ctl">
   <button type="button" id="bMk" class="on">Pre-plan markers</button>
-  <button type="button" id="bAd" class="on">911 addresses</button>
   <button type="button" id="bPa" class="on">Property lines</button>
   <button type="button" id="bWx" class="on">Weather</button>
   <button type="button" id="bNr" class="on">Nearest hydrants</button>
@@ -205,16 +204,13 @@ async function showCall(inc){
   $('#back').href='call.html#'+encodeURIComponent(inc);$('#back').textContent='Back to call';
   const k=c.run_screen==='fire'?'fire':'ems';$('#call').className=k;$('#call').style.display='block';
   $('#call').innerHTML=`<div class="n">${esc(title(c.nature||c.code||'Call'))}</div><div class="a">${esc(c.address||'')}</div><small>${esc(c.place||'')}${c.place?' · ':''}${esc(c.town||'')}${c.cross_streets?' · X: '+esc(c.cross_streets):''}</small><div class="err" id="gerr"></div>`;
-  // 1) County 911 address point (most exact); 2) our own pre-plan markers at that address; 3) address lookup
-  let p=null;const cp=c.address?await countyPoint(c.address,c.mun):null;
-  if(cp){p=cp.ll;if(cp.landmark)$('#gerr').insertAdjacentHTML('beforebegin',`<div class="lm">County 911: ${esc(cp.landmark)}</div>`)}
-  if(!p&&c.address)p=await geocode(c.address,c.town);
-  // Snap to our own pre-plan markers at the same street address (more exact than the address lookup)
-  const m=clean(c.address).toUpperCase().match(/^(\d+)\s+(\S+)/);
-  if(m&&!cp){const S=F.filter(f=>f.kind==='marker'&&new RegExp('^'+m[1]+'\\s+'+m[2].replace(/[^A-Z0-9]/g,'')+'\\b','i').test(String(f.location||'').trim()));
-    if(S.length&&(!p||dist(p,[S[0].lat,S[0].lon])<2500))p=[S.reduce((a,f)=>a+f.lat,0)/S.length,S.reduce((a,f)=>a+f.lon,0)/S.length]}
-  if(!p){$('#gerr').textContent='Could not place this address on the map. Use the search box or My location.';return}
-  callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(c.address));
+  // Calls are placed only by the county 911 address point (Fred 12/11): no guessing
+  const cp=c.address?await countyPoint(c.address,c.mun):null;
+  if(!cp){$('#gerr').textContent='No county 911 address point for this address. The call is not placed on the map; use the search box or My location.';return}
+  const p=cp.ll;
+  $('#call .a').textContent=cp.addr;
+  $('#gerr').insertAdjacentHTML('beforebegin',`<div class="lm">${cp.landmark?esc(cp.landmark)+' · ':''}County 911 address${cp.town?' · '+esc(cp.town):''}</div>`);
+  callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(cp.addr));
   map.invalidateSize();map.setView(p,17);near();
 }
 
@@ -234,10 +230,11 @@ async function countyPoint(address,mun){
   if(!f.length&&mun)f=await q(` AND CAD_Muni='${String(mun).replace(/'/g,'')}'`);
   if(!f.length)return null;
   const best=f.find(x=>x.properties.LandmkName)||f[0],[x,y]=best.geometry.coordinates;
-  return {ll:[y,x],landmark:best.properties.LandmkName||null}}
+  const a=best.properties;return {ll:[y,x],landmark:a.LandmkName||null,addr:fullAddr(a).toUpperCase()+(a.Unit?' UNIT '+a.Unit:''),town:a.Inc_Muni||a.Post_Comm||null}}
 
 const LS='bafcMapLayers';let LAY={mk:true,ad:true,pa:true,wx:true};
 try{Object.assign(LAY,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
+LAY.ad=true;  // county 911 addresses are always on (Fred 12/11)
 const saveLay=()=>{try{localStorage.setItem(LS,JSON.stringify(LAY))}catch(e){}};
 const adL=L.layerGroup(),paL=L.layerGroup();let cseq=0;
 async function loadCounty(){
@@ -277,12 +274,11 @@ async function loadWx(){
 }
 setInterval(loadWx,5*60*1000);
 function applyLayers(){
-  $('#bAd').classList.toggle('on',LAY.ad);$('#bPa').classList.toggle('on',LAY.pa);$('#bWx').classList.toggle('on',LAY.wx);
+$('#bPa').classList.toggle('on',LAY.pa);$('#bWx').classList.toggle('on',LAY.wx);
   LAY.ad?adL.addTo(map):map.removeLayer(adL);LAY.pa?paL.addTo(map):map.removeLayer(paL);
   if(LAY.wx){rl.forEach(l=>l.addTo(map));frame(FR.length-1);wxL.addTo(map);$('#rad').style.display='flex';loadWx()}
   else{clearInterval(rTimer);rTimer=null;$('#rPlay').textContent='Play radar loop';rl.forEach(l=>map.removeLayer(l));map.removeLayer(wxL);$('#rad').style.display='none';$('#wxBan').style.display='none'}
   loadCounty()}
-$('#bAd').onclick=()=>{LAY.ad=!LAY.ad;saveLay();applyLayers()};
 $('#bPa').onclick=()=>{LAY.pa=!LAY.pa;saveLay();applyLayers()};
 $('#bWx').onclick=()=>{LAY.wx=!LAY.wx;saveLay();applyLayers()};
 $('#bNr').onclick=()=>setNear(NEAR==='off'?'full':'off');
@@ -304,7 +300,7 @@ $('#bMe').onclick=()=>{
 $('#fS').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;
   const U=q.toUpperCase(),hit=F.find(f=>(f.label||'').toUpperCase()===U)||F.find(f=>((f.label||'')+' '+(f.location||'')+' '+(f.notes||'')).toUpperCase().includes(U));
   if(hit&&!/^\d+\s+\D/.test(q)){openAt(hit,18);return}
-  const p=await geocode(q,'');if(p){map.setView(p,18);if(!callPt)setTimeout(near,300)}else if(hit){openAt(hit,18)}else alert('Not found.')};
+  const cq=/^\d+\s+\D/.test(q)?await countyPoint(q,null):null;const p=cq?cq.ll:await geocode(q,'');if(p){map.setView(p,18);if(!callPt)setTimeout(near,300)}else if(hit){openAt(hit,18)}else alert('Not found.')};
 map.on('moveend',()=>{if(!callPt&&!meMk)near()});
 
 
