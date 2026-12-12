@@ -235,12 +235,14 @@ const LS='bafcMapLayers';let LAY={mk:true,ad:true,pa:true,wx:true};
 try{Object.assign(LAY,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
 LAY.ad=true;  // county 911 addresses are always on (Fred 12/11)
 const saveLay=()=>{try{localStorage.setItem(LS,JSON.stringify(LAY))}catch(e){}};
+map.createPane('parcels');map.getPane('parcels').style.zIndex=350;  // under hydrants, markers and address dots
+const paR=L.svg({pane:'parcels'});
 const adL=L.layerGroup(),paL=L.layerGroup();let cseq=0;
 async function loadCounty(){
   const my=++cseq,b=map.getBounds(),z=map.getZoom();
   const env=`geometry=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&f=geojson`;
   if(LAY.pa&&z>=15){fetch(`${PARC}?${env}&outFields=TAXPIN,CALCACREAGE&resultRecordCount=1500`).then(r=>r.json()).then(j=>{if(my!==cseq)return;paL.clearLayers();
-    L.geoJSON(j,{interactive:z>=17,style:{color:'#ef6c00',weight:1.5,fill:z>=17,fillOpacity:0,opacity:.85},onEachFeature:(f,l)=>l.bindPopup(`<b>Property ${esc(f.properties.TAXPIN)}</b><br>${(+f.properties.CALCACREAGE||0).toFixed(2)} acres<br><small>Montgomery County GIS</small>`)}).addTo(paL)}).catch(()=>{})}
+    L.geoJSON(j,{pane:'parcels',renderer:paR,interactive:z>=17,style:{color:'#ef6c00',weight:1.5,fill:false,opacity:.85},onEachFeature:(f,l)=>l.bindPopup(`<b>Property ${esc(f.properties.TAXPIN)}</b><br>${(+f.properties.CALCACREAGE||0).toFixed(2)} acres<br><small>Montgomery County GIS</small>`)}).addTo(paL)}).catch(()=>{})}
   else paL.clearLayers();
   if(LAY.ad&&z>=16){fetch(`${ADDR}?${env}&outFields=*&resultRecordCount=2000`).then(r=>r.json()).then(j=>{if(my!==cseq)return;adL.clearLayers();
     (j.features||[]).forEach(f=>{const a=f.properties,[x,y]=f.geometry.coordinates;
@@ -298,7 +300,7 @@ $('#bMe').onclick=()=>{
 $('#fS').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;
   const U=q.toUpperCase(),hit=F.find(f=>(f.label||'').toUpperCase()===U)||F.find(f=>((f.label||'')+' '+(f.location||'')+' '+(f.notes||'')).toUpperCase().includes(U));
   if(hit&&!/^\d+\s+\D/.test(q)){openAt(hit,18);return}
-  const cq=/^\d+\s+\D/.test(q)?await countyPoint(q,null):null;const p=cq?cq.ll:await geocode(q,'');if(p){map.setView(p,18);if(!callPt)setTimeout(near,300)}else if(hit){openAt(hit,18)}else alert('Not found.')};
+  const cq=/^\d+\s+\D/.test(q)?await countyPoint(q,null):null;const p=cq?cq.ll:await geocode(q,'');if(p){map.setView(p,18);if(cq)L.popup().setLatLng(p).setContent(`<b>${esc(cq.addr)}</b>${cq.landmark?'<br>'+esc(cq.landmark):''}<br><small>County 911 address${cq.town?' · '+esc(cq.town):''}</small>`).openOn(map);if(!callPt)setTimeout(near,300)}else if(hit){openAt(hit,18)}else alert('Not found.')};
 map.on('moveend',()=>{if(!callPt&&!meMk)near()});
 
 
