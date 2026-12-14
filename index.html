@@ -196,7 +196,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
               <tr data-t="ems"><td>EMS dispatch</td></tr>
               <tr data-t="fire"><td>Fire dispatch</td></tr>
               <tr data-t="messages"><td>Messages</td></tr>
-              <tr data-t="reminders"><td>Event reminders<br><span class="note" style="padding:0">training, meetings, BOD, events you are invited to</span></td></tr>
+              <tr data-t="reminders"><td>Event reminders<br><span class="note" style="padding:0">training, meetings, BOD, events (pick which below)</span></td></tr>
               <tr data-t="weather"><td>Weather warnings and watches</td></tr>
               <tr data-t="station" class="hide" id="nStation"><td>Station alerts (officers)<br><span class="note" style="padding:0">no ambulance in service</span></td></tr>
             </tbody></table>
@@ -204,6 +204,9 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
           <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="pDigest"> Weekly digest email (Monday 0800: call counts and the week's events)</label></div>
           <p class="note" style="padding:4px 0 0">Push needs alerts turned on for this device (bottom of this page). Dispatch emails can lag a minute or two behind push, so use push for calls.</p>
         </div>
+        <div class="full"><b>Calendar reminders</b> <span class="note" style="padding:0">Pick the calendars you want reminders for, and when. They come the way you set Event reminders above.</span>
+          <table class="ntab" id="rGrid"><thead><tr><th></th><th>2 days before<br><span class="soon">1800</span></th><th>Evening before<br><span class="soon">1800</span></th><th>1 hour before</th></tr></thead><tbody></tbody></table>
+          <p class="note" id="rNote" style="padding:4px 0 0"></p></div>
         <div class="full"><b>Quiet hours</b> <span class="note" style="padding:0">Alerts and pushes wait until quiet hours end, unless the sender marks a message to go through. Email is not affected.</span>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
             <label style="display:flex;flex-direction:row;align-items:center;gap:6px">From <input type="time" id="pQs"></label>
@@ -708,11 +711,20 @@ async function loadPrefs(){
   $('#pDispNote').textContent=access.alerts_on===false?'Call alerts are turned off for your account by an admin. You can still see calls on the board.'
     :p.dispatch_allowed?'Tap a dispatch alert to open the call page, with directions and an I\'m responding button.':'Dispatch alerts are being tested and will open to members soon.';
   pushStatus(p.push_devices||0);
+  loadMyRem();
 }
+const REM_NAME={'Training':'Training','Meetings':'Meetings','BOD Meeting':'Board meetings','Town Hall':'Town halls','Events':'Company events'};
+async function loadMyRem(){const {data,error}=await sb.rpc('my_calendar_reminders');const tb=$('#rGrid tbody');if(error||!data){tb.innerHTML='';$('#rNote').textContent='Calendar reminders could not load.';return}
+  const L=data.choices.leads;let dflt=false;
+  tb.innerHTML=data.choices.tags.map(t=>{const m=data.mine[t]||{leads:[]};if(!m.saved&&m.leads.length)dflt=true;
+    return `<tr data-tag="${esc(t)}"><td>${esc(REM_NAME[t]||t)}</td>${L.map(l=>`<td><input type="checkbox" data-l="${esc(l)}" aria-label="${esc((REM_NAME[t]||t)+' '+l)}" ${m.leads.includes(l)?'checked':''}></td>`).join('')}</tr>`}).join('');
+  $('#rNote').textContent=dflt?'Everyone starts with a push the evening before training. Change it any time.':''}
 $('#mPrefs').addEventListener('submit',async e=>{e.preventDefault();$('#pErr').textContent='';
   if(($('#pQs').value&&!$('#pQe').value)||(!$('#pQs').value&&$('#pQe').value)){$('#pErr').textContent='Set both quiet-hours times, or neither.';return}
   const grid={};document.querySelectorAll('#nGrid tbody tr').forEach(tr=>{const t=tr.dataset.t;grid[t]={};tr.querySelectorAll('input[data-c]').forEach(i=>grid[t][i.dataset.c]=i.checked)});
   const r1=await sb.rpc('set_my_notify',{p:grid});if(r1.error){$('#pErr').textContent=r1.error.message;return}
+  const rem={};document.querySelectorAll('#rGrid tbody tr').forEach(tr=>{rem[tr.dataset.tag]=[...tr.querySelectorAll('input[data-l]:checked')].map(i=>i.dataset.l)});
+  if(Object.keys(rem).length){const r3=await sb.rpc('set_my_calendar_reminders',{p:rem});if(r3.error){$('#pErr').textContent=r3.error.message;return}}
   const mob=$('#pMobile').value.trim();
   if(mob){const r0=await sb.rpc('my_contact_settings');const c=r0.data||{};
     const {error}=await sb.rpc('set_my_contact_settings',{p_email_on:grid.messages.email,p_sms_on:!!c.sms_on,p_push_on:grid.messages.push,p_mobile:mob});if(error){$('#pErr').textContent=error.message;return}}
