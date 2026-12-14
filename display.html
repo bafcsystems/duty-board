@@ -518,7 +518,7 @@ const DEMO=new URLSearchParams(location.search).has('demo');
 const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
 const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-14d';
+const VERSION='2026-12-14e';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -547,7 +547,7 @@ if(cfg.run===120)cfg.run=90; // 2026-11-25: run screen is a 1:30 countdown
 {const q=new URLSearchParams(location.search).get('screen');if(q)cfg.screen=q.toLowerCase()}
 if(PERSONAL)cfg.screen=null;
 const myOff=()=>{try{return JSON.parse(localStorage.getItem('bafcMySlides')||'[]')}catch(e){return []}};
-const saveCfg=()=>{try{localStorage.setItem('bafcDisplay',JSON.stringify(cfg))}catch(e){}};
+const saveCfg=()=>{if(PERSONAL)return;try{localStorage.setItem('bafcDisplay',JSON.stringify(cfg))}catch(e){}};  // the personal view never touches this browser's screen setting
 const CFG_KEYS=['run','vol','theme','tzoom','tarea','station','deckUrl','appCsv','annCsv'];
 let own=null,scrName='';
 function resolveCfg(){const d=(settings&&settings.display_defaults)||{},o=own||{},n={...DEF,screen:cfg.screen};
