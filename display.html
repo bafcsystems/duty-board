@@ -13,6 +13,10 @@
 <style>
 :root{--bg:#0b0e11;--panel:#141920;--panel2:#1a2029;--line:#262e38;--ink:#eef1f4;--mute:#8d98a5;--red:#c62828;--red2:#8e1b1b;--blue:#1f5fae;--blue2:#163f73;--gold:#e8b33a;--green:#2e7d4a;--amber:#b7861b}
 *{box-sizing:border-box;min-width:0}
+#myBar{display:none}.personal #myBar{display:flex;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);gap:6px;z-index:50;background:#000a;padding:6px;border-radius:999px}
+.mybtn{min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:0;background:#fff;color:#111;font:700 16px Barlow,sans-serif;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
+.myrow{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}.myrow input{width:22px;height:22px}.mylink{flex:1;text-align:left;background:none;border:0;color:var(--ink);font:600 17px Barlow,sans-serif;min-height:40px;cursor:pointer}
+.personal .prog{display:none}.personal .body{padding-bottom:80px}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;overflow:hidden}
 .hide{display:none!important}
 .cond{font-family:"Barlow Condensed",sans-serif}
@@ -511,9 +515,10 @@ const LAT=40.1365,LON=-75.0638;               // Bryn Athyn
 const RADAR='https://radar.weather.gov/ridge/standard/KDIX_loop.gif';
 const TOWNS={BRYA:'Bryn Athyn',LMOR:'Lower Moreland Township',UMOR:'Upper Moreland Township',ABGN:'Abington Township',CHEL:'Cheltenham Township',UDUB:'Upper Dublin Township',HATB:'Hatboro',SHAM:'Upper Southampton Township',PHIL:'Philadelphia'};
 const DEMO=new URLSearchParams(location.search).has('demo');
-const HOLD=new URLSearchParams(location.search).has('hold'); // presentation mode: slides stay until clicked
+const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
+const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-14a';
+const VERSION='2026-12-14b';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -540,6 +545,8 @@ let cfg=structuredClone(DEF);
 try{const s=JSON.parse(localStorage.getItem('bafcDisplay')||'null');if(s)cfg={...cfg,...s,slides:{...DEF.slides,...(s.slides||{})}}}catch(e){}
 if(cfg.run===120)cfg.run=90; // 2026-11-25: run screen is a 1:30 countdown
 {const q=new URLSearchParams(location.search).get('screen');if(q)cfg.screen=q.toLowerCase()}
+if(PERSONAL)cfg.screen=null;
+const myOff=()=>{try{return JSON.parse(localStorage.getItem('bafcMySlides')||'[]')}catch(e){return []}};
 const saveCfg=()=>{try{localStorage.setItem('bafcDisplay',JSON.stringify(cfg))}catch(e){}};
 const CFG_KEYS=['run','vol','theme','tzoom','tarea','station','deckUrl','appCsv','annCsv'];
 let own=null,scrName='';
@@ -576,7 +583,7 @@ async function start(session){
   const [{data},{data:myId},{data:cv},{data:cm}]=await Promise.all([sb.from('members').select(MEMBER_COLS).eq('active',true),sb.rpc('my_member_id'),sb.rpc('can_view_calls'),sb.rpc('can_manage_screens')]);
   members=data||[];me=members.find(m=>m.id===myId);canCalls=!!cv;canManage=!!cm;
   if(!me){$('#login').classList.remove('hide');$('#lErr').textContent=session.user.email+' is not on the member list.';return}
-  if(!cfg.screen){askScreen();return}
+  if(!cfg.screen&&!PERSONAL){askScreen();return}
   boot();
 }
 
@@ -1023,7 +1030,7 @@ function slideHtml(k){
 function slideKeys(){const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{},o=(g.order||[]).filter(k=>k in SLIDES);return [...o,...Object.keys(SLIDES).filter(k=>!o.includes(k))]}
 function slideSecs(k){const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{},b=String(k).startsWith('ann:')?'announce':k,v=+((g.per||{})[b])||+g.secs||cfg.rot;return Math.max(5,Math.min(600,v))}
 function slideOffAll(k){const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{};return (g.off||[]).includes(k)}
-function buildOrder(){order=[];for(const k of slideKeys()){if(!cfg.slides[k]||slideOffAll(k))continue;if(k==='calls'&&!canCalls&&!DEMO)continue;if(k==='deck'&&!cfg.deckUrl)continue;if(k==='bod'&&!bodShow())continue;if(k==='birthday'&&!bdays.length)continue;if(k==='facebook'&&!fbPosts.length)continue;if(k==='training'&&!trainNow().any)continue;if(k==='calendar'&&!events.length&&!DEMO)continue;if(k==='turnout'&&!(turnout&&(turnout.rows||[]).length))continue;if(k==='ops'&&!(ops&&ops.calls&&(ops.calls.EMS+ops.calls.FIRE)))continue;
+function buildOrder(){order=[];const off=PERSONAL?myOff():[];for(const k of slideKeys()){if(!cfg.slides[k]||slideOffAll(k)||off.includes(k))continue;if(k==='calls'&&!canCalls&&!DEMO)continue;if(k==='deck'&&!cfg.deckUrl)continue;if(k==='bod'&&!bodShow())continue;if(k==='birthday'&&!bdays.length)continue;if(k==='facebook'&&!fbPosts.length)continue;if(k==='training'&&!trainNow().any)continue;if(k==='calendar'&&!events.length&&!DEMO)continue;if(k==='turnout'&&!(turnout&&(turnout.rows||[]).length))continue;if(k==='ops'&&!(ops&&ops.calls&&(ops.calls.EMS+ops.calls.FIRE)))continue;
   if(k==='announce')anns().forEach((_,i)=>order.push('ann:'+i));else order.push(k)}if(!order.length)order=['roster']}
 function showSlide(i){
   buildOrder();idx=(i+order.length)%order.length;const k=order[idx],s=slideHtml(k);
@@ -1060,7 +1067,7 @@ function checkNewCalls(){
     const key=c.incident+'|'+c.run_screen;
     const fresh=now-D(c.last_dispatch_email)<6*60*1000; // email time within 6 minutes (relay checks every minute)
     if(firstCheck||!fresh){shownCalls.add(key);continue}
-    if(!shownCalls.has(key)){shownCalls.add(key);showRun(c)}
+    if(!shownCalls.has(key)){shownCalls.add(key);if(!PERSONAL)showRun(c)}
   }
   firstCheck=false;
 }
@@ -1258,10 +1265,26 @@ function synthTone(kind){
   }catch(e){console.warn('audio',e)}
 }
 
+
+// ================= personal view (Connect > Station) =================
+function setupPersonal(){
+  document.body.classList.add('personal');
+  document.body.insertAdjacentHTML('beforeend',`<div id="myBar"><a href="./" class="mybtn">&#8592; Connect</a><button type="button" class="mybtn" id="myPrev" aria-label="Previous slide">&#8249;</button><button type="button" class="mybtn" id="myList">Slides</button><button type="button" class="mybtn" id="myNext" aria-label="Next slide">&#8250;</button></div>
+  <div class="overlay hide" id="myPanel"><div class="box" style="max-width:480px;width:92vw;max-height:86vh;overflow:auto"><h2 style="margin-top:0">Your slides</h2>
+  <p class="note" style="margin:0 0 10px">Tap a name to jump to it. Untick the ones you don't want; this is saved on this phone only.</p><div id="myItems"></div>
+  <div class="acts"><button type="button" class="btn go" id="myDone">Done</button></div></div></div>`);
+  $('#myPrev').onclick=()=>showSlide(idx-1);$('#myNext').onclick=()=>showSlide(idx+1);
+  $('#myDone').onclick=()=>{$('#myPanel').classList.add('hide');showSlide(0)};
+  $('#myList').onclick=()=>{const off=myOff();const keys=slideKeys().filter(k=>cfg.slides[k]&&!slideOffAll(k)&&!(k==='calls'&&!canCalls)&&!(k==='deck'&&!cfg.deckUrl));
+    $('#myItems').innerHTML=keys.map(k=>`<div class="myrow"><input type="checkbox" id="my_${k}" data-k="${k}" ${off.includes(k)?'':'checked'} aria-label="Show ${esc(SLIDES[k]||k)}"><button type="button" class="mylink" data-go="${k}">${esc((SLIDES[k]||k).replace(/ \(.*\)$/,''))}</button></div>`).join('');
+    $$('#myItems input').forEach(i=>i.onchange=()=>{const o=new Set(myOff());i.checked?o.delete(i.dataset.k):o.add(i.dataset.k);localStorage.setItem('bafcMySlides',JSON.stringify([...o]))});
+    $$('#myItems .mylink').forEach(b=>b.onclick=()=>{buildOrder();const j=order.findIndex(x=>x===b.dataset.go||x.startsWith(b.dataset.go==='announce'?'ann:':'\u0000'));$('#myPanel').classList.add('hide');if(j>=0)showSlide(j);else showSlide(0)});
+    $('#myPanel').classList.remove('hide')};
+}
 // ================= keys, touch, screen ID, info (press S) =================
 let mouseT;document.addEventListener('mousemove',()=>{document.body.classList.add('mouse');clearTimeout(mouseT);mouseT=setTimeout(()=>document.body.classList.remove('mouse'),3000)});
 document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='s'||e.key==='S')openInfo();if(e.key==='Escape'){$('#info').classList.add('hide');closeRun()}if(e.key==='ArrowRight'||(HOLD&&(e.key==='PageDown'||e.key===' '||e.key==='Enter')))showSlide(idx+1);if(e.key==='ArrowLeft'||(HOLD&&e.key==='PageUp'))showSlide(idx-1)});
-if(HOLD)$('#slides').addEventListener('click',e=>{if(e.target.closest('a,button,input,.act'))return;showSlide(idx+1)});
+if(HOLD&&!PERSONAL)$('#slides').addEventListener('click',e=>{if(e.target.closest('a,button,input,.act'))return;showSlide(idx+1)});
 let tx=null,ty=null;
 document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
 document.addEventListener('touchend',e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;
@@ -1334,11 +1357,12 @@ function previewTheme(t){themePreview=t;themePreviewUntil=Date.now()+2*60e3;appl
 function boot(){
   $('#app').classList.remove('hide');
   const go=()=>{$('#soundGate').classList.add('hide');try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}};
-  try{const probe=new (window.AudioContext||window.webkitAudioContext)();if(probe.state==='suspended'){$('#soundGate').classList.remove('hide');$('#soundGo').onclick=go}else{ac=probe}}catch(e){}
+  if(PERSONAL)setupPersonal();
+  else try{const probe=new (window.AudioContext||window.webkitAudioContext)();if(probe.state==='suspended'){$('#soundGate').classList.remove('hide');$('#soundGo').onclick=go}else{ac=probe}}catch(e){}
   applyTheme();setInterval(applyTheme,60*1000);
   Promise.all([load(),loadSheets()]).then(()=>{booted=true;showSlide(0)});loadWx();loadNews();setInterval(loadNews,30*60*1000);loadTurnout();setInterval(loadTurnout,15*60*1000);loadOps();setInterval(loadOps,15*60*1000);loadBdays();setInterval(loadBdays,30*60*1000);loadFb();setInterval(loadFb,10*60*1000);
   setInterval(loadSheets,5*60*1000);
-  if(!DEMO){subscribe();setInterval(load,30*1000);checkin();setInterval(checkin,10*1000)}
+  if(!DEMO){subscribe();setInterval(load,30*1000);if(!PERSONAL){checkin();setInterval(checkin,10*1000)}}
   renderAmb();renderActive();setInterval(renderNoAmb,1000);
   setInterval(loadWx,10*60*1000);
   setInterval(()=>renderSide(roster()),15*1000);
