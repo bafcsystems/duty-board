@@ -56,6 +56,13 @@ button:disabled{opacity:.5;cursor:default}
 .panel{border:2px solid var(--line);border-radius:10px;padding:4px 16px 16px;margin:12px 0;background:var(--alt)}
 .panel input,.panel select,.panel textarea{background:var(--card)}
 .facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin-top:8px}.facts b{color:var(--ink)}
+.stf{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.stf label{display:flex;flex-direction:column;gap:4px;font-size:14px}.stf input,.stf select{width:auto}
+.sttiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 18px}.sttile{background:var(--card);border-radius:10px;box-shadow:0 1px 2px #0002;padding:12px 14px;border-top:4px solid var(--blue)}.sttile.f{border-top-color:#c2410c}.sttile b{display:block;font:700 30px "Barlow Condensed",sans-serif}.sttile span{font-size:13px;color:var(--mute)}.sttile .l{font-weight:700;color:var(--mute);font-size:13px}
+.stcols{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.stmain{flex:999 1 560px;min-width:0}.stside{flex:1 1 340px;min-width:0}
+.stbars{display:flex;gap:4px;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:4px}.stbars .m{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mute)}.stbars .p{display:flex;gap:2px;align-items:flex-end;height:150px}.stbars .p i{width:14px;border-radius:3px 3px 0 0;background:var(--blue)}.stbars .p i.f{background:#c2410c}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--blue);margin-left:8px}.sw.f{background:#c2410c}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}a.dr{cursor:pointer;color:var(--blue);text-decoration:underline}
+.stpl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}.stpl div{background:var(--alt);border-radius:8px;padding:8px}.stpl b{display:block;font-size:22px}
 .matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
 .matrix input{width:20px;height:20px}
 .rule{border:1px solid var(--line);border-radius:10px;padding:4px 14px 12px;margin:10px 0}
@@ -211,6 +218,35 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
     </section>
 
     <!-- ============ PRE-PLANS ============ -->
+    <section data-tab="stats" class="hide">
+      <div class="card"><h2>Statistics <small id="stRef"></small></h2><div class="in">
+        <p class="note" style="margin-top:0">One set of numbers for the TVs, the Board report, Ken's fire report and any dashboard. Every rule comes from the Metric Dictionary; change a rule there and here at the same time.</p>
+        <div class="stf">
+          <label>From<input type="date" id="sfFrom"></label>
+          <label>To<input type="date" id="sfTo"></label>
+          <label>Quick<select id="sfQuick"><option value="">Pick a range</option><option value="ytd">This year</option><option value="m0">This month</option><option value="m1">Last month</option><option value="q0">This quarter</option><option value="y1">Last year</option></select></label>
+          <label>Town<select id="sfTown"><option value="">All towns</option><option value="first_due">First due (LM + BA)</option><option>Lower Moreland</option><option>Bryn Athyn</option><option>Abington</option><option>Upper Moreland</option><option>Other Montgomery County</option><option>Bucks County</option></select></label>
+          <label>Platoon<select id="sfPl"><option value="">All</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+          <label>Day / night<select id="sfPer"><option value="">Both</option><option value="day">Day</option><option value="night">Night</option></select></label>
+          <button type="button" class="go" id="sfGo">Show</button>
+          <button type="button" id="sfCsv">Download (Excel)</button>
+        </div>
+        <p class="err" id="sfErr"></p>
+      </div></div>
+      <div class="sttiles" id="stTiles"></div>
+      <div class="stcols">
+        <div class="stmain">
+          <div class="card"><h2>Calls by month <small><span class="sw e"></span> EMS dispatches <span class="sw f"></span> Fire dispatches</small></h2><div class="in"><div class="stbars" id="stBars" role="img" aria-label="EMS and fire dispatches by month"></div></div></div>
+          <div class="card"><h2>Monthly summary <small>Click a number to see the calls behind it</small></h2><div class="in" style="overflow-x:auto"><table id="stMonths"></table></div></div>
+        </div>
+        <div class="stside">
+          <div class="card"><h2>EMS response by town</h2><div class="in"><table id="stTowns"></table></div></div>
+          <div class="card"><h2>Joint fire calls, 19-1 and 19</h2><div class="in"><p class="note" id="stJointN" style="margin-top:0"></p><table id="stJoint"></table></div></div>
+          <div class="card"><h2>EMS calls by platoon</h2><div class="in"><div class="stpl" id="stPl"></div></div></div>
+        </div>
+      </div>
+      <div class="card hide" id="stDrill"><h2><span id="stDrillT"></span> <small><button type="button" class="sm" id="stDrillCsv">Download</button> <button type="button" class="sm" id="stDrillX">Close</button></small></h2><div class="in" style="overflow-x:auto"><table id="stDrillTb"></table></div></div>
+    </section>
     <section data-tab="preplans" class="hide">
       <div class="card"><h2>Pre-plans <small id="ppCount"></small></h2><div class="in">
         <input id="ppSearch" placeholder="Search address or name">
@@ -361,7 +397,7 @@ $('#lVerify').onclick=async()=>{const {error}=await sb.auth.verifyOtp({email:pen
 
 const TABS=[['people','Personnel',()=>can.admin],['access','Access',()=>can.admin],['announce','Announcements',()=>can.content],['apparatus','Apparatus',()=>can.content],
   ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.screens||isOfficer||roles.includes('preplan_editor')],['groups','Groups',()=>can.msg],
-  ['reports','Reports',()=>can.admin||can.calls],['activity','Activity',()=>can.admin],['help','Checklists',()=>true]];
+  ['stats','Statistics',()=>can.admin||can.calls||isOfficer],['reports','Reports',()=>can.admin||can.calls],['activity','Activity',()=>can.admin],['help','Checklists',()=>true]];
 const loaders={};let loaded={};
 function showTab(k){$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===k));$$('section[data-tab]').forEach(s=>s.classList.toggle('hide',s.dataset.tab!==k));
   history.replaceState(null,'','#'+k);if(loaders[k]&&!loaded[k]){loaded[k]=1;loaders[k]()}}
@@ -693,6 +729,55 @@ $('#hospSave').onclick=async()=>{const obj={};for(const line of $('#hospTxt').va
 // PRE-PLANS
 // =====================================================================
 let preplans=[],ppEdit=null;
+// STATISTICS (engine: sql/45, sql/46; rules: Metric Dictionary)
+const mmss=s=>s==null?'—':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+const nf=n=>(n??0).toLocaleString();
+let stLast=null,stDrillRows=[];
+function stRange(k){const t=new Date(),y=t.getFullYear(),m=t.getMonth(),d=x=>x.toISOString().slice(0,10),f=(a,b)=>[d(a),d(b)];
+  if(k==='ytd')return f(new Date(Date.UTC(y,0,1)),t);if(k==='m0')return f(new Date(Date.UTC(y,m,1)),t);
+  if(k==='m1')return f(new Date(Date.UTC(y,m-1,1)),new Date(Date.UTC(y,m,0)));if(k==='q0')return f(new Date(Date.UTC(y,Math.floor(m/3)*3,1)),t);
+  if(k==='y1')return f(new Date(Date.UTC(y-1,0,1)),new Date(Date.UTC(y-1,11,31)));return null}
+function stArgs(){return {p_from:$('#sfFrom').value,p_to:$('#sfTo').value,p_town:$('#sfTown').value||null,p_platoon:$('#sfPl').value||null,p_period:$('#sfPer').value||null}}
+async function loadStats(){$('#sfErr').textContent='';const a=stArgs();if(!a.p_from||!a.p_to){$('#sfErr').textContent='Pick both dates.';return}
+  $('#stTiles').innerHTML='<p class="note">Loading…</p>';const {data,error}=await sb.rpc('stats_dashboard',a);
+  if(error){$('#sfErr').textContent=error.message;$('#stTiles').innerHTML='';return}stLast=data;renderStats(data)}
+function stTile(l,v,sub,f,metric){return `<div class="sttile${f?' f':''}"><div class="l">${esc(l)}</div><b>${metric?`<a class="dr" data-m="${metric}">${v}</a>`:v}</b><span>${esc(sub)}</span></div>`}
+function renderStats(d){const t=d.totals||{},tg=d.targets||{};
+  $('#stRef').textContent=d.refreshed?'Numbers rebuilt '+new Date(d.refreshed).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · every 15 min':'';
+  $('#stTiles').innerHTML=stTile('EMS dispatches',nf(t.ems_dispatches),nf(t.ems_calls)+' calls · '+nf(t.ems_dispatches-t.ems_calls)+' extra ambulances',0,'ems_dispatches')
+   +stTile('Transports',nf(t.transports),(t.ems_dispatches?Math.round(100*t.transports/t.ems_dispatches):0)+'% of dispatches',0,'transports')
+   +stTile('Unavailable (first due)',nf(t.unavailable),'No EMS crew to handle the call',0,'unavailable')
+   +stTile('2nd ambulance',nf(t.second_amb),nf(t.third_amb)+' 3rd · '+nf(t.needed_two)+' calls needing 2',0,'second_amb')
+   +stTile('EMS turnout, average',mmss(t.ems_turnout_avg),'Target '+mmss(+tg.ems)+' · met on '+(t.ems_turnout_met??0)+'% of calls')
+   +stTile('EMS response, average',mmss(t.ems_response_avg),'Dispatch to on scene')
+   +stTile('Fire dispatches',nf(t.fire_dispatches),nf(t.fire_responses)+' with a 19-1 apparatus responding',1,'fire_dispatches')
+   +stTile('Fire turnout, 19-1',mmss(t.fire_turnout_avg),'Target '+mmss(+tg.fire)+' · tone to scene '+mmss(t.fire_scene_avg),1);
+  const ms=d.months||[],mx=Math.max(1,...ms.map(m=>m.ems_dispatches));const mn=x=>new Date(x+'T12:00').toLocaleString([],{month:'short',year:ms.length>12?'2-digit':undefined});
+  $('#stBars').innerHTML=ms.map(m=>`<div class="m"><div class="p"><i title="EMS ${m.ems_dispatches}" style="height:${Math.round(m.ems_dispatches/mx*150)}px"></i><i class="f" title="Fire ${m.fire_dispatches}" style="height:${Math.round(m.fire_dispatches/mx*150)}px"></i></div>${esc(mn(m.month))}</div>`).join('')||'<p class="note">No calls in this range.</p>';
+  const cols=[['ems_dispatches','EMS dispatches'],['transports','Transports'],['unavailable','Unavailable'],['second_amb','2nd ambulance'],['fire_dispatches','Fire dispatches'],['fire_responses','Fire responses']];
+  const sum=k=>ms.reduce((a,m)=>a+(m[k]||0),0);
+  $('#stMonths').innerHTML=`<thead><tr><th>Month</th>${cols.map(c=>`<th class="n">${c[1]}</th>`).join('')}</tr></thead><tbody>`+ms.map(m=>`<tr><th>${esc(mn(m.month))}</th>${cols.map(c=>`<td class="n"><a class="dr" data-m="${c[0]}" data-mo="${m.month}">${nf(m[c[0]])}</a></td>`).join('')}</tr>`).join('')+`</tbody><tfoot><tr><th>Total</th>${cols.map(c=>`<td class="n"><b>${nf(sum(c[0]))}</b></td>`).join('')}</tr></tfoot>`;
+  $('#stTowns').innerHTML='<thead><tr><th>Town</th><th class="n">Calls</th><th class="n">Avg response</th></tr></thead><tbody>'+(d.towns||[]).map(x=>`<tr><td>${esc(x.town)}</td><td class="n">${nf(x.calls)}</td><td class="n">${mmss(x.avg)}</td></tr>`).join('')+'</tbody>';
+  const j=d.joint||{};$('#stJointN').textContent=nf(j.calls)+' calls with both departments\' apparatus dispatched. Apparatus only, from the tone.';
+  $('#stJoint').innerHTML=`<thead><tr><th>Measure</th><th class="n">19-1 BAFC</th><th class="n">19 HVFC</th></tr></thead><tbody><tr><td>First apparatus on scene</td><td class="n">${nf(j.first_bafc)}</td><td class="n">${nf(j.first_hvfc)}</td></tr><tr><td>Turnout, average</td><td class="n">${mmss(j.bafc_turnout)}</td><td class="n">${mmss(j.hvfc_turnout)}</td></tr><tr><td>Tone to on scene</td><td class="n">${mmss(j.bafc_scene)}</td><td class="n">${mmss(j.hvfc_scene)}</td></tr></tbody>`;
+  const p=d.platoons||{};$('#stPl').innerHTML=['A','B','C','D'].map(k=>`<div><span class="note">${k}</span><b>${nf(p[k])}</b></div>`).join('');
+  $$('#tab-stats a.dr, section[data-tab=stats] a.dr').forEach(a=>a.onclick=()=>stDrill(a.dataset.m,a.dataset.mo||null))}
+const ST_NAMES={ems_dispatches:'EMS dispatches',transports:'Transports',unavailable:'Unavailable calls',second_amb:'2nd ambulance dispatches',fire_dispatches:'Fire dispatches',fire_responses:'Fire responses'};
+async function stDrill(metric,month){const a={...stArgs(),p_metric:metric,p_month:month};
+  $('#stDrill').classList.remove('hide');$('#stDrillT').textContent=(ST_NAMES[metric]||metric)+(month?' · '+new Date(month+'T12:00').toLocaleString([],{month:'long',year:'numeric'}):'')+' · loading…';
+  const {data,error}=await sb.rpc('stats_calls',a);if(error){$('#stDrillT').textContent=error.message;return}stDrillRows=data||[];
+  $('#stDrillT').textContent=(ST_NAMES[metric]||metric)+(month?' · '+new Date(month+'T12:00').toLocaleString([],{month:'long',year:'numeric'}):'')+' · '+stDrillRows.length+' calls';
+  $('#stDrillTb').innerHTML='<thead><tr><th>When</th><th>Event</th><th>Type</th><th>Town</th><th>Platoon</th><th>Why it counts</th></tr></thead><tbody>'+stDrillRows.map(r=>`<tr><td>${esc(r.when)}</td><td>${esc(r.incident)}</td><td>${esc(r.type||'')}</td><td>${esc(r.town||'')}</td><td>${esc(r.platoon||'')}</td><td>${esc(r.why||'')}</td></tr>`).join('')+'</tbody>';
+  $('#stDrill').scrollIntoView({behavior:'smooth'})}
+function csvDl(name,rows){if(!rows.length)return;const k=Object.keys(rows[0]),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const b=new Blob(['﻿'+[k.join(','),...rows.map(r=>k.map(x=>q(r[x])).join(','))].join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+loaders.stats=()=>{const r=stRange('ytd');$('#sfFrom').value=r[0];$('#sfTo').value=r[1];
+  $('#sfQuick').onchange=()=>{const r=stRange($('#sfQuick').value);if(r){$('#sfFrom').value=r[0];$('#sfTo').value=r[1];loadStats()}};
+  $('#sfGo').onclick=loadStats;$('#stDrillX').onclick=()=>$('#stDrill').classList.add('hide');
+  $('#stDrillCsv').onclick=()=>csvDl('BAFC '+$('#stDrillT').textContent.split(' · ').slice(0,2).join(' ')+'.csv',stDrillRows);
+  $('#sfCsv').onclick=()=>{if(stLast)csvDl('BAFC statistics '+$('#sfFrom').value+' to '+$('#sfTo').value+'.csv',(stLast.months||[]).map(m=>({month:m.month,...m})))};
+  loadStats()};
+
 loaders.preplans=()=>{$('#ppMun').innerHTML='<option value="">Any</option>'+Object.entries(TOWNS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');loadPreplans();loadHF();sb.from('members').select('id,name').then(({data})=>allMembersCache=data||[])};
 async function loadPreplans(){const {data,error}=await sb.from('preplans').select('*').order('address');if(error){$('#ppBody').innerHTML=`<tr><td colspan="5" class="err">${esc(error.message)}</td></tr>`;return}preplans=data||[];renderPreplans()}
 function renderPreplans(){const q=$('#ppSearch').value.trim().toUpperCase(),L=preplans.filter(p=>!q||(p.address+' '+(p.place||'')).toUpperCase().includes(q));
