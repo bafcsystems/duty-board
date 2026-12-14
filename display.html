@@ -518,7 +518,7 @@ const DEMO=new URLSearchParams(location.search).has('demo');
 const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
 const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-14b';
+const VERSION='2026-12-14c';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -553,7 +553,7 @@ let own=null,scrName='';
 function resolveCfg(){const d=(settings&&settings.display_defaults)||{},o=own||{},n={...DEF,screen:cfg.screen};
   for(const k of CFG_KEYS){if(d[k]!=null&&d[k]!=='')n[k]=d[k];if(o[k]!=null&&o[k]!=='')n[k]=o[k]}
   n.run=Math.max(15,+n.run||90);n.vol=Math.min(1,Math.max(0,+n.vol));n.tzoom=Math.min(17,Math.max(10,+n.tzoom||15));n.tarea=Math.min(4,Math.max(1,+n.tarea||1));
-  n.name=scrName||cfg.name||DEF.name;n.slides={...DEF.slides};(o.hide||[]).forEach(k=>n.slides[k]=false);
+  n.name=PERSONAL?'Your view':(scrName||cfg.name||DEF.name);n.slides={...DEF.slides};(o.hide||[]).forEach(k=>n.slides[k]=false);
   if(own===null&&!DEMO)n.slides=cfg.slides; // until first check-in, keep last known
   const changed=JSON.stringify(n)!==JSON.stringify(cfg);cfg=n;saveCfg();
   if(changed&&booted){applyTheme();if($('#run').classList.contains('hide'))loadSheets().then(()=>showSlide(HOLD?idx:0))}
@@ -1277,8 +1277,8 @@ function setupPersonal(){
   $('#myDone').onclick=()=>{$('#myPanel').classList.add('hide');showSlide(0)};
   $('#myList').onclick=()=>{const off=myOff();const keys=slideKeys().filter(k=>cfg.slides[k]&&!slideOffAll(k)&&!(k==='calls'&&!canCalls)&&!(k==='deck'&&!cfg.deckUrl));
     $('#myItems').innerHTML=keys.map(k=>`<div class="myrow"><input type="checkbox" id="my_${k}" data-k="${k}" ${off.includes(k)?'':'checked'} aria-label="Show ${esc(SLIDES[k]||k)}"><button type="button" class="mylink" data-go="${k}">${esc((SLIDES[k]||k).replace(/ \(.*\)$/,''))}</button></div>`).join('');
-    $$('#myItems input').forEach(i=>i.onchange=()=>{const o=new Set(myOff());i.checked?o.delete(i.dataset.k):o.add(i.dataset.k);localStorage.setItem('bafcMySlides',JSON.stringify([...o]))});
-    $$('#myItems .mylink').forEach(b=>b.onclick=()=>{buildOrder();const j=order.findIndex(x=>x===b.dataset.go||x.startsWith(b.dataset.go==='announce'?'ann:':'\u0000'));$('#myPanel').classList.add('hide');if(j>=0)showSlide(j);else showSlide(0)});
+    document.querySelectorAll('#myItems input').forEach(i=>i.onchange=()=>{const o=new Set(myOff());i.checked?o.delete(i.dataset.k):o.add(i.dataset.k);localStorage.setItem('bafcMySlides',JSON.stringify([...o]))});
+    document.querySelectorAll('#myItems .mylink').forEach(b=>b.onclick=()=>{buildOrder();const j=order.findIndex(x=>x===b.dataset.go||x.startsWith(b.dataset.go==='announce'?'ann:':'\u0000'));$('#myPanel').classList.add('hide');if(j>=0)showSlide(j);else showSlide(0)});
     $('#myPanel').classList.remove('hide')};
 }
 // ================= keys, touch, screen ID, info (press S) =================
