@@ -15,7 +15,7 @@
 *{box-sizing:border-box;min-width:0}
 #myBar{display:none}.personal #myBar{display:flex;position:fixed;left:50%;bottom:12px;transform:translateX(-50%);gap:6px;z-index:50;background:#000a;padding:6px;border-radius:999px}
 .mybtn{min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:0;background:#fff;color:#111;font:700 16px Barlow,sans-serif;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer}
-.myrow{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}.myrow input{width:22px;height:22px}.mylink{flex:1;text-align:left;background:none;border:0;color:var(--ink);font:600 17px Barlow,sans-serif;min-height:40px;cursor:pointer}
+.myrow{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:6px 0}.myrow input{width:22px!important;height:22px;flex:0 0 22px;margin:0;padding:0;min-height:0}.mylink{flex:1 1 auto;min-width:0;width:auto!important;text-align:left;background:none;border:0;color:var(--ink);font:600 17px Barlow,sans-serif;min-height:40px;cursor:pointer}
 .personal .prog{display:none}.personal .body{padding-bottom:80px}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;overflow:hidden}
 .hide{display:none!important}
@@ -518,7 +518,7 @@ const DEMO=new URLSearchParams(location.search).has('demo');
 const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
 const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-14c';
+const VERSION='2026-12-14d';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
