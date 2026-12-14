@@ -231,6 +231,11 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
           <button type="button" class="go" id="sfGo">Show</button>
           <button type="button" id="sfCsv">Download (Excel)</button>
         </div>
+        <div class="stf" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+          <label>Board report (Ken's format), January through<select id="brMonth"></select></label>
+          <button type="button" class="go" id="brGo">Download Board report</button>
+          <span class="note" id="brNote"></span>
+        </div>
         <p class="err" id="sfErr"></p>
       </div></div>
       <div class="sttiles" id="stTiles"></div>
@@ -771,11 +776,92 @@ async function stDrill(metric,month){const a={...stArgs(),p_metric:metric,p_mont
   $('#stDrill').scrollIntoView({behavior:'smooth'})}
 function csvDl(name,rows){if(!rows.length)return;const k=Object.keys(rows[0]),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const b=new Blob(['﻿'+[k.join(','),...rows.map(r=>k.map(x=>q(r[x])).join(','))].join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+// Board report in Ken's format (same rows as bod-report/Code.gs), built from the statistics engine (sql/47)
+const BR_MONTHS=['January','February','March','April','May','June','July','August','Sept.','October','November','December'];
+function loadScript(src){return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('Could not load '+src));document.head.appendChild(t)})}
+async function boardReport(){const [y,m]=$('#brMonth').value.split('-').map(Number);$('#brNote').textContent='Building…';
+  try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
+  const {data,error}=await sb.rpc('stats_board_report',{p_year:y,p_last_month:m});if(error)throw error;
+  const M=Array.from({length:12},(_,i)=>(data.months||[])[i]||null);
+  const wb=new ExcelJS.Workbook(),sh=wb.addWorksheet('Statistics',{views:[{state:'frozen',ySplit:2}]});
+  const rows=[],pct=[];const v=f=>M.map(z=>z?(f(z)??0):'');
+  const line=(vals,label,pctOf)=>{rows.push({vals,label,pctOf});return rows.length};const blank=()=>rows.push(null);const head=t=>rows.push({head:t});
+  const g=(o,k)=>(o||{})[k]||0;
+  const rFire=line(v(z=>z.fire.total),'Total Fire Dispatches');line(v(z=>g(z.fire,'LM')),'Lower Moreland Fire Dispatches',rFire);line(v(z=>g(z.fire,'BA')),'Bryn Athyn Fire Dispatches',rFire);
+  line(v(z=>g(z.fire,'MONT')),'Other MONTCO Fire Dispatches',rFire);line(v(z=>g(z.fire,'BUCKS')),'BUCKS County Fire Dispatches',rFire);line(v(z=>g(z.fire,'anc')),'ANC / Church Locations (Inc. in above BA numbers)');blank();
+  const rEms=line(v(z=>z.ems_calls),'EMS Calls (each event with an E number once)');
+  const rDisp=line(v(z=>z.dispatches),'EMS Dispatches (a 2nd 319 ambulance on the same call counts again)');
+  const rDB=line(v(z=>z.disregarded),'   minus disregarded (tones and print)',rDisp);const rCB=line(v(z=>z.cancelled_before),'   minus cancelled before a 319 ambulance responded',rDisp);
+  const rNA=line(v(z=>z.scratch),'   minus no 319 ambulance assigned (another agency covered)',rDisp);const rResp=line(null,'EMS Responses (319 ambulance went en route or arrived)',rDisp);
+  line(v(z=>z.cancelled_enroute),'   of which cancelled en route (ambulance responses)',rResp);blank();head('No transport');
+  line(v(z=>z.recalled_before),'Recalled before arriving (no 319 ambulance arrived)',rEms);line(v(z=>z.arrived_no_tx),'Arrived, no transport (cancellation, refusal, assist, no patient)',rEms);
+  const rHrs=line(v(z=>z.hours),'Ambulance hours committed (dispatch to back in service, all call types)');blank();head('Dispatch by Municipalities');
+  const rLMd=line(v(z=>g(z.dt_disp,'LM')),'Lower Moreland',rDisp),rBAd=line(v(z=>g(z.dt_disp,'BA')),'Bryn Athyn',rDisp);line(v(z=>g(z.dt_disp,'AB')),'Abington',rDisp);line(v(z=>g(z.dt_disp,'UM')),'Upper Moreland',rDisp);
+  line(v(z=>g(z.dt_disp,'MONT')),'Other Montgomery County',rDisp);line(v(z=>g(z.dt_disp,'BUCKS')),'Bucks County',rDisp);blank();
+  const rTx=line(v(z=>z.transports),'Transports (includes total patients transported)',rDisp);blank();head('Transport by Municipalities');
+  const rLMt=line(v(z=>g(z.tx,'LM')),'Lower Moreland',rTx),rBAt=line(v(z=>g(z.tx,'BA')),'Bryn Athyn',rTx);line(v(z=>g(z.tx,'AB')),'Abington',rTx);line(v(z=>g(z.tx,'UM')),'Upper Moreland',rTx);
+  line(v(z=>g(z.tx,'MONT')),'Other Montgomery County',rTx);line(v(z=>g(z.tx,'BUCKS')),'Bucks County',rTx);blank();head('Transport by Hospital');
+  [['HRH','Holy Redeemer'],['AMH','Abington'],['JNS','Jeanes'],['JTH','Jefferson Torresdale (Aria)'],['SMMC','St. Mary'],['OTHER','Other'],['NR','Hospital not recorded in CAD']].forEach(h=>line(v(z=>g(z.hosp,h[0])),h[1],rTx));
+  blank();const rPct=line(null,'% of Transports to Dispatches');pct.push(rPct);blank();blank();
+  const rUn=line(v(z=>z.unavailable),'BAFC Unavailable - no EMS crew to handle the call (first due)');const rUnD=line(null,'Percentage of Dispatches where 319 was unavailable');const rUnT=line(null,'Percentage of Transports where 319 was unavailable');pct.push(rUnD,rUnT);
+  line(v(z=>z.unavailable_tx),'   of which the covering agency transported',rUn);blank();
+  const rMg=line(v(z=>z.ma_given),'Mutual aid given (319 ambulance on scene, EMS calls outside LM/BA)');line(v(z=>z.ma_given_tx),'   of which 319 transported',rMg);blank();
+  const rIn=line(null,'Dispatches in Lower Moreland & Bryn Athyn',rDisp),rOut=line(null,'Dispatches outside of Lower Moreland & Bryn Athyn',rDisp),rTin=line(null,'Transports in Lower Moreland & Bryn Athyn',rTx),rTout=line(null,'Transports outside of Lower Moreland & Bryn Athyn',rTx);blank();
+  const facNames=Object.keys((M.find(z=>z)||{}).facilities||{});const facFirst=rows.length+1;
+  ['Huntingdon Valley Nursing & Rehab','Gloria Dei Towers','Gloria Dei Manor campus','Artis Senior Living','Carson Terrace','Crescent Fields'].filter(n=>facNames.includes(n)).concat(facNames.filter(n=>!['Huntingdon Valley Nursing & Rehab','Gloria Dei Towers','Gloria Dei Manor campus','Artis Senior Living','Carson Terrace','Crescent Fields'].includes(n))).forEach(n=>line(v(z=>g(z.facilities,n)),n,rEms));
+  const rFacTot=line(null,'Total senior facilities');blank();
+  line(v(z=>z.second.dispatched),'2nd Ambulance Dispatches (another 319 ambulance still assigned to an earlier call)');line(v(z=>z.second.tx_in),'Transported with a 2nd Ambulance in LM/BA');
+  line(v(z=>z.second.tx_out),'Transported with a 2nd Ambulance outside LM/BA');line(v(z=>z.second.no_tx),'Recalled or not transporting for 2nd ambulance');
+  line(v(z=>z.second.third),'3rd Ambulance Dispatches (two 319 ambulances committed, 3rd responded)');line(v(z=>z.second.third_tx),'Transported with a 3rd Ambulance');
+  line(v(z=>z.needed_two),'Calls needing 2 ambulances (same call)');blank();line(v(z=>z.dui),'TOTAL DUI Blood Draws');
+  const off=3,R=i=>i+off,C='ABCDEFGHIJKL'.split('');const printed=new Date().toLocaleDateString('en-US');
+  sh.getCell('A1').value=y+' Calls';sh.getCell('F1').value='Bryn Athyn Fire Company Statistics';sh.getCell('O1').value='Printed '+printed;
+  BR_MONTHS.concat(['YTD']).forEach((t,k)=>sh.getCell(2,k+1).value=t);
+  rows.forEach((r,i)=>{const n=R(i+1);if(!r)return;if(r.head){const c=sh.getCell(n,14);c.value=r.head;c.font={name:'Arial',size:10,bold:true,italic:true};return}
+    if(r.vals){r.vals.forEach((x,k)=>{if(x!=='')sh.getCell(n,k+1).value=x});sh.getCell(n,13).value={formula:`SUM(A${n}:L${n})`}}
+    sh.getCell(n,14).value=r.label;if(r.pctOf)sh.getCell(n,15).value={formula:`IFERROR(M${n}/M${R(r.pctOf)},"")`}});
+  const setRow=(ri,f)=>{const n=R(ri);C.forEach((c,k)=>{if(M[k])sh.getCell(n,k+1).value={formula:f(c)}});sh.getCell(n,13).value={formula:f('M')}};
+  setRow(rPct,c=>`IFERROR(${c}${R(rTx)}/${c}${R(rDisp)},"")`);setRow(rUnD,c=>`IFERROR(${c}${R(rUn)}/${c}${R(rDisp)},"")`);setRow(rUnT,c=>`IFERROR(${c}${R(rUn)}/${c}${R(rTx)},"")`);
+  setRow(rResp,c=>`${c}${R(rDisp)}-${c}${R(rDB)}-${c}${R(rCB)}-${c}${R(rNA)}`);
+  sh.getCell(R(rIn),13).value={formula:`M${R(rLMd)}+M${R(rBAd)}`};sh.getCell(R(rOut),13).value={formula:`M${R(rDisp)}-M${R(rIn)}`};
+  sh.getCell(R(rTin),13).value={formula:`M${R(rLMt)}+M${R(rBAt)}`};sh.getCell(R(rTout),13).value={formula:`M${R(rTx)}-M${R(rTin)}`};
+  sh.getCell(R(rFacTot),15).value={formula:`SUM(O${R(facFirst)}:O${R(rFacTot-1)})`};
+  const last=R(rows.length)+2;sh.getCell(last,1).value='Built by BAFC Connect from the county Detailed Incident Reports (CAD), using the BAFC Statistics Metric Dictionary rules.';
+  for(let r=1;r<=last;r++)for(let c=1;c<=16;c++){const cell=sh.getCell(r,c);cell.font=Object.assign({name:'Arial',size:10},cell.font||{});
+    if(r>=4&&c<=13){cell.alignment={horizontal:'center'};cell.numFmt='0'}if(r>=4&&c===15)cell.numFmt='0.0%';if(r>=4&&c===13)cell.font={name:'Arial',size:10,bold:true}}
+  pct.forEach(ri=>{for(let c=1;c<=13;c++)sh.getCell(R(ri),c).numFmt='0.0%'});for(let c=1;c<=13;c++)sh.getCell(R(rHrs),c).numFmt='#,##0.0';
+  sh.getRow(1).font={name:'Arial',size:10,bold:true};sh.getCell('F1').font={name:'Arial',size:13,bold:true};sh.getRow(2).font={name:'Arial',size:10,bold:true};
+  for(let c=1;c<=13;c++){sh.getCell(2,c).alignment={horizontal:'center'};sh.getCell(2,c).border={bottom:{style:'thin'}}}
+  sh.columns.forEach((col,i)=>col.width=i<12?9:i===12?9:i===13?62:i===14?10:3);
+  const u=wb.addWorksheet('Unavailable Calls');u.addRow([y+' Unavailable Calls - no EMS crew to handle the call in our first due (Lower Moreland, Bryn Athyn)']).font={name:'Arial',size:11,bold:true};
+  u.addRow(['Date','Time','Location','Town','Call type','Why we were unavailable','Covered by','Covering agency transported','Event','Notes']).font={name:'Arial',size:10,bold:true};
+  (data.unavailable||[]).forEach(r=>u.addRow([r.date,r.time,r.where,r.town,r.type,r.why,r.covered_by||'',r.transported?'Yes':'No',r.incident,'']));
+  if(!(data.unavailable||[]).length)u.addRow(['','','No unavailable calls']);
+  [12,8,34,16,24,48,14,12,12,30].forEach((w,i)=>u.getColumn(i+1).width=w);
+  const d=wb.addWorksheet('Definitions');d.getColumn(1).width=120;
+  ['How each line is counted (BAFC Statistics Metric Dictionary, 12/14/26 draft)',
+   'Source: county Daily and Monthly Detailed Incident Reports (CAD). County values win over CAD email values. No patient information is read or kept.',
+   'EMS call: any event with an E number, counted once even when listed under more than one station. A 319 on an F number only is fire support. Fire dispatches: STA19B fire events.',
+   'EMS dispatches: EMS calls plus one for each additional 319 ambulance that went en route to the same call.',
+   'Disregarded: "disregard tones" or "tones and print" in CAD, before or after any 319 ambulance went en route. Cancelled before responding: dispatched, none went en route, not disregarded. No 319 assigned: station toned, another agency covered (counts as mutual aid received).',
+   'Transports: one per 319 ambulance with a hospital code or an at-hospital time. Only ambulances transport.',
+   'Unavailable: EMS call in Lower Moreland or Bryn Athyn where we had no EMS crew to handle it: no 319 ambulance arrived and another agency\'s did, or no 319 was assigned. A call where a 319 arrived is not unavailable, even if another agency transported.',
+   '2nd ambulance: a 319 ambulance dispatched while another 319 ambulance was still assigned to an earlier call (counted even if recalled; a fire call counts as assigned). 3rd: two others committed and it went en route.',
+   'Ambulance hours committed: dispatch to back in service, all call types, capped at 3 hours; a missing clear time is estimated as the last time stamp plus 15 minutes; crew swaps (cleared within 2 minutes without going en route) left out.',
+   'Mutual aid given: EMS call outside Lower Moreland and Bryn Athyn where a 319 ambulance arrived on scene.',
+   'Senior facilities: by the CAD common place name. DUI blood draws: EMS special service at the Lower Moreland police station (Red Lion Rd), or any call marked DUI or checkpoint.',
+   'ANC / Church: fire calls in Bryn Athyn at New Church, Cathedral, College, Glencairn and Cairnwood place names (address list to be confirmed).',
+   'Draft: rules still under review with Ken Schauder.'].forEach((t,i)=>{const r=d.addRow([t]);r.font={name:'Arial',size:10,bold:i===0};r.alignment={wrapText:true}});
+  const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download=`BAFC Statistics ${y} through ${BR_MONTHS[m-1].replace('.','')}.xlsx`;a.click();$('#brNote').textContent='Downloaded.'}
+  catch(e){$('#brNote').textContent='Could not build it: '+(e.message||e)}}
 loaders.stats=()=>{const r=stRange('ytd');$('#sfFrom').value=r[0];$('#sfTo').value=r[1];
   $('#sfQuick').onchange=()=>{const r=stRange($('#sfQuick').value);if(r){$('#sfFrom').value=r[0];$('#sfTo').value=r[1];loadStats()}};
   $('#sfGo').onclick=loadStats;$('#stDrillX').onclick=()=>$('#stDrill').classList.add('hide');
   $('#stDrillCsv').onclick=()=>csvDl('BAFC '+$('#stDrillT').textContent.split(' · ').slice(0,2).join(' ')+'.csv',stDrillRows);
   $('#sfCsv').onclick=()=>{if(stLast)csvDl('BAFC statistics '+$('#sfFrom').value+' to '+$('#sfTo').value+'.csv',(stLast.months||[]).map(m=>({month:m.month,...m})))};
+  const bm=$('#brMonth'),t=new Date();for(let k=1;k<=18;k++){const d=new Date(t.getFullYear(),t.getMonth()-k,1);bm.insertAdjacentHTML('beforeend',`<option value="${d.getFullYear()}-${d.getMonth()+1}">${d.toLocaleString([],{month:'long',year:'numeric'})}</option>`)}
+  $('#brGo').onclick=boardReport;
   loadStats()};
 
 loaders.preplans=()=>{$('#ppMun').innerHTML='<option value="">Any</option>'+Object.entries(TOWNS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');loadPreplans();loadHF();sb.from('members').select('id,name').then(({data})=>allMembersCache=data||[])};
