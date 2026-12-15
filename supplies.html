@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2026">
+<meta name="robots" content="noindex, nofollow">
+<title>BAFC Supplies</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Supplies module (sql/51, vendors sql/50). Members with access only. All data lives in the database, never in this public file. */
+:root{color-scheme:light;--bg:#eceef1;--card:#fff;--alt:#f6f7f9;--ink:#16191d;--mute:#56606a;--line:#dfe3e7;--red:#b22222;--redbg:#fbe6e6;--amb:#8a5200;--ambbg:#fdf0d9;--ok:#1f7a41;--okbg:#e2f3e8;--bar:#1b2026;--blue:#1c4f8c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.hide{display:none!important}
+.top{background:var(--bar);color:#fff;position:sticky;top:0;z-index:5}
+.in{max-width:900px;margin:0 auto;padding:0 max(12px,3vw)}
+.t1{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:6px}
+.t1 img{width:34px;height:34px;border-radius:7px}.t1 b{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em}.t1 a{color:#cfd6dd;margin-left:auto;font-size:15px;padding:10px 0}
+.t2{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:8px}
+.t2 select{background:#2b323a;color:#fff;border-color:#46505b;flex:1 1 220px;font-weight:600}
+.seg{display:inline-flex;background:#2b323a;border-radius:8px;padding:3px;flex:1 1 auto}
+.seg button{flex:1;border:0;background:none;color:#cfd6dd;font:700 17px "Barlow Condensed",sans-serif;padding:0 16px;border-radius:6px;min-height:40px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav button{flex:none;border:0;border-radius:0;background:none;color:#cfd6dd;font:600 15px Barlow,sans-serif;padding:0 13px;border-bottom:3px solid transparent;min-height:44px}
+nav button[aria-current=page]{color:#fff;border-color:var(--red)}
+.n{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px;margin-left:5px}
+main.in{padding-top:14px;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+h2{font:700 21px/1.15 "Barlow Condensed",sans-serif;margin:20px 0 8px}h2 small{font:500 14px Barlow,sans-serif;color:var(--mute)}
+h3{font:700 16px Barlow,sans-serif;margin:16px 0 6px;color:var(--mute)}
+button,input,select,textarea{font:16px Barlow,sans-serif}
+input,select,textarea{color:var(--ink);background:var(--card);border:1px solid #bcc4cc;border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+input[type=checkbox]{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--blue)}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid #bcc4cc;background:var(--card);color:var(--ink);font-weight:600;padding:0 14px}
+button.go{background:var(--red);border-color:var(--red);color:#fff}button.lnk{border:0;background:none;color:var(--blue);text-decoration:underline;padding:0 6px}
+button:disabled{opacity:.45;cursor:default}
+:is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid #4a90e2;outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.tile{background:var(--card);border-radius:10px;padding:10px 14px;box-shadow:0 1px 2px #0002;font-size:14px;color:var(--mute)}
+.tile b{display:block;font:700 34px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}.tile.r b{color:var(--red)}.tile.a b{color:var(--amb)}.tile.g b{color:var(--ok)}
+.list{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 2px #0002}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}.nm{font-weight:600}.meta{color:var(--mute);font-size:14px}
+.chip{display:inline-block;font:600 12.5px Barlow,sans-serif;border-radius:6px;padding:1px 7px;white-space:nowrap;background:#e6eaee;color:#3f4953}
+.chip.out,.chip.r{background:var(--redbg);color:#961b1b}.chip.low,.chip.a{background:var(--ambbg);color:var(--amb)}.chip.ok{background:var(--okbg);color:#17613a}
+.cnt{display:flex;align-items:center;gap:6px}.cnt button{width:46px;height:46px;padding:0;font-size:22px}.cnt input{width:72px;text-align:center;font-weight:600;font-size:18px}
+.th{position:absolute;left:0;top:2px;width:48px;height:48px;object-fit:contain;border-radius:6px;background:#fff}div:has(>.th){position:relative;padding-left:60px;min-height:52px}
+.par{font-weight:600;color:var(--mute);font-size:14px;text-align:right;min-width:62px}
+.lots{grid-column:1/-1;display:grid;gap:6px}.lot{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.lot input{width:76px;text-align:center;font-weight:600}.lot select{width:auto}
+input[type=number]{-moz-appearance:textfield}input[type=number]::-webkit-inner-spin-button{display:none}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tools>.gr{flex:1 1 200px}.tools>select{flex:0 1 190px}
+.ord{display:grid;grid-template-columns:24px minmax(0,1fr) 78px;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}.ord:first-child{border-top:0}.ord input[type=number]{text-align:center;font-weight:600}
+.box{background:var(--card);border-radius:10px;padding:14px;box-shadow:0 1px 2px #0002;margin-bottom:12px}
+.box ul{margin:8px 0;padding-left:20px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px}.g .w{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute)}label input,label select,label textarea{margin-top:3px}label.ck{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;font-weight:500;min-height:44px}label.ck input{margin:0}
+.say{background:var(--ambbg);border-radius:8px;padding:10px 14px;margin:0 0 12px}.say.good{background:var(--okbg)}.say.bad{background:var(--redbg)}
+.empty{padding:24px 14px;text-align:center;color:var(--mute)}
+details.help{margin:0 0 12px}details.help summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px}details.help ul{margin:4px 0;padding-left:20px}
+pre{white-space:pre-wrap;background:var(--alt);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.45 ui-monospace,Menlo,monospace;max-height:280px;overflow:auto}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--bar);color:#fff;padding:10px 18px;border-radius:10px;font-weight:600;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw}#toast.on{opacity:1}
+@media(max-width:560px){.row.c{grid-template-columns:1fr}.row.c .cnt{justify-content:space-between}.row.c>.par{text-align:left}.cnt .par{flex:1}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="in t1"><img src="connect-icon.png" alt=""><b>SUPPLIES <small style="font-size:12px;letter-spacing:.06em;background:#fff;color:#16191d;border-radius:4px;padding:2px 6px;vertical-align:middle">BETA</small></b><a href="./">BAFC Connect</a></div>
+  <div class="in t2 hide" id="pick"><select id="list" aria-label="Supply list"></select><div class="seg" id="places" role="group" aria-label="Where"></div></div>
+  <div class="in"><nav id="nav" class="hide" aria-label="Supplies"></nav></div>
+</div>
+<main class="in"><div id="pend" class="say hide" role="status"></div><div id="say"></div><div id="m"><div class="empty">Loading…</div></div></main>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],M=$('#m');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const cmp=(a,b)=>String(a||'').localeCompare(String(b||''),undefined,{numeric:true,sensitivity:'base'});
+const when=d=>d?new Date(d).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+const day=d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+function sure(b,label){if(b.dataset.sure)return true;b.dataset.sure=1;const t=b.textContent;b.textContent=label;setTimeout(()=>{delete b.dataset.sure;b.textContent=t},4000);return false}
+const ym=new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'}).slice(0,7);
+const monthName=x=>{const[y,m]=x.split('-');return new Date(+y,+m-1,1).toLocaleDateString('en-US',{month:'short',year:'numeric'})};
+const daysLeft=x=>{const[y,m]=x.split('-').map(Number);return Math.floor((new Date(y,m,0,23,59,59)-Date.now())/864e5)};
+
+let pics={};const pic=i=>pics[i.id]?`<img class="th" src="${esc(pics[i.id])}" alt="">`:'';
+const money=i=>i.price!=null?`$${Number(i.price).toFixed(2)} on ${new Date(i.price_at+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`:'';
+const link=i=>/^https:\/\//i.test(i.url||'')?` <a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:var(--blue)">Vendor page</a>`:'';
+let lists=[],L=null,place=null,view='status',D={items:[],requests:[],suggestions:[]},q='',flt='all',order={},note='',key=null,edit=null,ready=false,showAll=null;
+const manage=()=>L&&L.level==='manage';
+const usable=lots=>(lots||[]).reduce((a,l)=>a+(!l.exp||l.exp>=ym?+l.q||0:0),0);
+const here=()=>D.items.filter(i=>!L.places.length||i.place===place);
+const sorted=A=>[...A].sort((a,b)=>cmp(a.section,b.section)||cmp(a.name,b.name));
+const onOrder=()=>{const o={};for(const r of D.requests)if(r.status==='open'||r.status==='ordered')for(const l of r.lines)o[l.item_id]=o[l.item_id]||r;return o};
+const numTxt=i=>i.item_no?(/schein/i.test(i.vendor||'')?'HS# ':'Item # ')+i.item_no:'No item # on file';
+function st(i){const on=i.counted_at?(i.track_exp&&i.lots?usable(i.lots):i.on_hand):null;let s='none';
+  if(on!==null)s=i.par==null?'nopar':on<=0&&i.par>0?'out':on<i.par?'low':'ok';
+  return{on,s,need:on!==null&&i.par!=null?Math.max(0,i.par-on):0}}
+const CH={out:['out','Out'],low:['low','Below par'],ok:['ok','At par'],none:['','Not counted'],nopar:['','No par set']};
+const chip=s=>`<span class="chip ${CH[s][0]} stc">${CH[s][1]}</span>`;
+
+// ---------- server ----------
+const isNet=e=>!e.code&&/fetch|network|load failed|timeout/i.test(e.message||'');
+async function rpc(f,a){const {data,error}=await sb.rpc(f,a);if(error)throw Object.assign(new Error(isNet(error)?'No connection. Check your signal and try again.':error.message),{net:isNet(error)||/JWT/i.test(error.message||'')});return data}
+async function load(quiet){if(!L)return;const id=L.id;
+  try{const d=await rpc('supply_data',{p_list:id});if(!L||L.id!==id)return;D=d;applyPend();ready=true;if(!quiet&&d.items.some(i=>i.pic&&!pics[i.id]))rpc('supply_pics',{p_list:id}).then(p=>{Object.assign(pics,p);if(L.id===id&&!busy())render()}).catch(()=>{});if(!(quiet&&busy()))render();else badges()}
+  catch(e){if(!quiet){M.innerHTML=`<div class="empty">${esc(e.message)}<br><br><button id="retry">Try again</button></div>`;$('#retry').onclick=()=>load()}}}
+const busy=()=>(M.contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))||!!edit||view==='suggest'||view==='order';
+
+// ---------- counts: kept on the phone until the server has them ----------
+let pend=store.get('supPend',{}),ft=null,flushing=false;
+const drafts={};                                   // expiration rows still being typed
+function applyPend(){for(const id in drafts){const i=D.items.find(x=>x.id===id);if(i)i.lots=drafts[id]}for(const id in pend){const i=D.items.find(x=>x.id===id),p=pend[id];if(i){if(i.track_exp)i.lots=p.lots;else i.on_hand=p.qty;i.counted_at=p.at;i.by='you'}}}
+function saveCount(i,patch){delete drafts[i.id];Object.assign(i,patch,{counted_at:new Date().toISOString(),by:'you'});
+  pend[i.id]={qty:i.track_exp?null:i.on_hand,lots:i.track_exp?i.lots:null,at:i.counted_at,v:Math.random()};store.set('supPend',pend);clearTimeout(ft);ft=setTimeout(flush,700)}
+async function flush(){if(flushing)return;flushing=true;let fail=false;
+  for(const id of Object.keys(pend)){const p=pend[id];
+    try{await rpc('supply_count',{p_item:id,p_qty:p.qty,p_lots:p.lots&&p.lots.filter(l=>+l.q>0),p_at:p.at});if(pend[id]&&pend[id].v===p.v)delete pend[id]}
+    catch(e){if(e.net){fail=true;break}if(pend[id]&&pend[id].v===p.v)delete pend[id];toast('Not saved: '+e.message);load(true)}
+    store.set('supPend',pend)}
+  flushing=false;const n=Object.keys(pend).length;$('#pend').classList.toggle('hide',!fail);
+  if(fail)$('#pend').textContent=`No signal. ${n} count${n===1?' is':'s are'} saved on this phone and will send when you are back online. Keep this page open.`;
+  else if(n){clearTimeout(ft);ft=setTimeout(flush,300)}}
+addEventListener('online',flush);setInterval(()=>{if(Object.keys(pend).length)flush()},15000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(Object.keys(pend).length)flush()}else load(true)});setInterval(()=>{if(!document.hidden)load(true)},45000);
+
+// ---------- frame ----------
+const HELP={status:['Shows this whole list. Red needs action now; amber is coming up.','Press Build an order to start from what is below par.'],
+ count:['Walk the shelves and type what you find, or use − and +. Each count saves by itself with your name and the time.','For items with expirations, add one line per expiration month. Expired stock does not count toward par.','Tap an item’s name to see its count history.'],
+ order:['Items below par are already checked with the amount needed. Anything already requested is left unchecked so it is not ordered twice.','Change amounts, uncheck items, or press Show all items to check off anything else, then send. Connect emails the list’s contact for you.'],
+ requests:['Open: sent, not ordered yet. Ordered: placed with the vendor. Received: on the shelf.','Open and ordered items are left off new orders, so mark requests Received when they arrive.'],
+ suggest:['Is something on the shelf missing from the list? Suggest it here. Whoever manages the list approves it.'],
+ items:['Tap an item to change it. Leave par blank for things you do not stock to a par.','To add many items, use Paste from a spreadsheet.']};
+function badges(){const n={status:alerts().red,requests:D.requests.filter(r=>r.status==='open').length,suggest:manage()?D.suggestions.filter(s=>s.status==='pending').length:0};
+  const T=[['status','Status'],['count','Count'],['order','Order'],['requests','Requests'],['suggest','Suggest']];if(manage())T.push(['items','Items']);
+  $('#nav').innerHTML=T.map(([k,t])=>`<button data-v="${k}"${k===view?' aria-current="page"':''}>${t}${n[k]?`<span class="n">${n[k]}</span>`:''}</button>`).join('')}
+function render(){if(!ready)return;badges();
+  $$('#places button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===place));$('#places').classList.toggle('hide',!L.places.length||['status','requests'].includes(view));
+  M.innerHTML='';({status,count,order:orderV,requests,suggest,items}[view]||status)();
+  const open=store.get('supHelp-'+view,false);M.insertAdjacentHTML('afterbegin',`<details class="help" data-h="${view}"${open?' open':''}><summary>How to use this page</summary><ul>${HELP[view].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`)}
+document.addEventListener('toggle',e=>{if(e.target.dataset?.h)store.set('supHelp-'+e.target.dataset.h,e.target.open)},true);
+function go(v){view=v;edit=null;say('');history.replaceState(null,'','#'+v);render();scrollTo(0,0)}
+function say(h,cls){$('#say').innerHTML=h?`<div class="say ${cls||''}">${h}</div>`:''}
+function setList(id){L=lists.find(l=>l.id===id)||lists[0];store.set('supList',L.id);place=L.places.includes(store.get('supPlace-'+L.id))?store.get('supPlace-'+L.id):L.places[0]||null;
+  $('#list').value=L.id;$('#places').innerHTML=L.places.map(p=>`<button data-p="${esc(p)}">${esc(p)}</button>`).join('');order={};note='';key=null;edit=null;q='';showAll=null;ready=false;D={items:[],requests:[],suggestions:[]};M.innerHTML='<div class="empty">Loading…</div>';if(view==='items'&&!manage())view='status';load()}
+$('#list').onchange=e=>{say('');setList(e.target.value)};
+$('#places').onclick=e=>{const b=e.target.closest('button');if(!b)return;place=b.dataset.p;store.set('supPlace-'+L.id,place);order={};key=null;edit=null;render()};
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
+
+// ---------- status ----------
+function alerts(){const A={low:[],exp:[],soon:[],nodate:[],stale:[],none:[]},old=Date.now()-(L?.recount_days||14)*864e5;
+  for(const i of sorted(D.items)){const s=st(i);if(s.s==='out'||s.s==='low')A.low.push([i,s]);if(s.s==='none')A.none.push(i);else if(new Date(i.counted_at)<old)A.stale.push(i);
+    if(i.track_exp)for(const l of i.lots||[]){if(!(+l.q))continue;if(!l.exp){A.nodate.push([i,l]);continue}const d=daysLeft(l.exp);if(d<=30)A.exp.push([i,l,d]);else if(d<=90)A.soon.push([i,l,d])}}
+  A.low.sort((a,b)=>(a[1].s==='low')-(b[1].s==='low'));A.exp.sort((a,b)=>a[2]-b[2]);A.soon.sort((a,b)=>a[2]-b[2]);A.red=A.low.length+A.exp.length;return A}
+function status(){
+  if(!D.items.length){M.innerHTML=`<div class="box empty">This list has no items yet.${manage()?'<br><br><button class="go" data-go="items">Add items</button>':' Ask whoever manages it to add them.'}</div>`;return}
+  const A=alerts(),oo=onOrder(),pl=i=>i.place?` <span class="chip">${esc(i.place)}</span>`:'',done=D.items.length-A.none.length;
+  const sec=(t,R,f)=>R.length?`<h2>${t} <small>${R.length}</small></h2><div class="list">${R.map(f).join('')}</div>`:'';
+  const names=(t,R,f)=>R.length?`<details class="help" style="margin-top:14px"><summary>${t} (${R.length})</summary><div class="list" style="margin-top:6px">${R.map(f).join('')}</div></details>`:'';
+  const ex=([i,l,d])=>`<div class="row"><div><div class="nm">${esc(i.name)}${pl(i)}</div><div class="meta">${+l.q} ${esc(i.unit)}, expires end of ${monthName(l.exp)}</div></div><span class="chip ${d<=30?'r':'a'}">${d<0?'Expired':d+' days'}</span></div>`;
+  M.innerHTML=`<div class="tiles"><div class="tile r"><b>${A.low.length}</b>Out or below par</div><div class="tile r"><b>${A.exp.length}</b>Expired or within 30 days</div><div class="tile a"><b>${A.soon.length}</b>Expire in 31 to 90 days</div><div class="tile g"><b>${done} / ${D.items.length}</b>Items counted</div></div>`
+  +(D.items.every(i=>i.par==null)?`<div class="say" style="margin-top:12px">No pars are set on this list yet, so nothing can show as below par. ${manage()?'Set them under Items.':'Whoever manages the list can set them.'} You can still order anything from the Order page.</div>`:'')
+  +sec('Out or below par',A.low,([i,s])=>`<div class="row"><div><div class="nm">${esc(i.name)} ${chip(s.s)}${pl(i)}</div><div class="meta">On hand ${s.on} of par ${i.par} · counted ${day(i.counted_at)}${oo[i.id]?' · requested '+day(oo[i.id].created_at):''}</div></div><div class="par">Need ${s.need}</div></div>`)
+  +(A.low.length?'<p><button class="go" data-go="order">Build an order</button></p>':'')
+  +sec('Expired or expiring within 30 days',A.exp,ex)+sec('Expiring in 31 to 90 days',A.soon,ex)
+  +sec('Counted with no expiration date',A.nodate,([i,l])=>`<div class="row"><div><div class="nm">${esc(i.name)}${pl(i)}</div><div class="meta">${+l.q} ${esc(i.unit)}</div></div><span class="chip a">Add date</span></div>`)
+  +names('Never counted',A.none,i=>`<div class="row"><div class="nm">${esc(i.name)}${pl(i)}</div></div>`)
+  +names(`Not counted in over ${L.recount_days} days`,A.stale,i=>`<div class="row"><div class="nm">${esc(i.name)}${pl(i)}</div><span class="meta">${day(i.counted_at)}</span></div>`)}
+
+// ---------- count ----------
+const YR=+ym.slice(0,4),MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function lotRow(l,k){const[y,m]=(l.exp||'').split('-');return `<div class="lot" data-k="${k}"><input type="number" inputmode="numeric" min="0" value="${esc(l.q||'')}" placeholder="Qty" aria-label="Quantity">
+  <select data-mo aria-label="Expiration month"><option value="">Month</option>${MON.map((t,x)=>{const v=String(x+1).padStart(2,'0');return`<option value="${v}"${v===(m||l.m)?' selected':''}>${v} ${t}</option>`}).join('')}</select>
+  <select data-yr aria-label="Expiration year"><option value="">Year</option>${Array.from({length:12},(_,x)=>YR-2+x).map(v=>`<option${String(v)===(y||l.y)?' selected':''}>${v}</option>`).join('')}</select>
+  ${l.exp?(l.exp<ym?'<span class="chip r">Expired</span>':daysLeft(l.exp)<=90?'<span class="chip a">Expiring</span>':''):''}<button class="lnk" data-del>Remove</button></div>`}
+function countRow(i){const s=st(i);
+  return `<div class="row c" data-id="${i.id}"><div>${pic(i)}<button class="lnk nm" data-hist style="color:inherit;text-decoration:none;text-align:left;padding:0;min-height:30px">${esc(i.name)}</button> ${chip(s.s)}<div class="meta">${esc([numTxt(i),i.pack?'sold '+i.pack:''].filter(Boolean).join(' · '))}</div><div class="meta cby">${i.counted_at?`Counted ${when(i.counted_at)}${i.by?' by '+esc(i.by):''}`:'Not counted yet'}</div></div>`
+  +(i.track_exp?`<div class="par">${s.on??'–'} of ${i.par??'no par'}<br>${esc(i.unit)}</div><div class="lots">${(i.lots||[]).map(lotRow).join('')}<div><button data-add>+ Add quantity and expiration</button>${i.counted_at||(i.lots||[]).length?'':' <button data-zero>None on hand</button>'}</div></div>`
+  :`<div class="cnt"><button data-s="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" min="0" value="${s.on??''}" placeholder="–" aria-label="On hand: ${esc(i.name)}"><button data-s="1" aria-label="One more">+</button><span class="par">par ${i.par??'not set'}<br>${esc(i.unit)}</span></div>`)+'</div>'}
+function count(){M.innerHTML=`<div class="tools"><input class="gr" type="search" id="q" placeholder="Search name or item #" value="${esc(q)}" aria-label="Search"><select id="flt" aria-label="Show"><option value="all">All items</option><option value="low">Below par</option><option value="none">Not counted</option><option value="old">Due for a recount</option></select></div><div id="cl"></div>`;
+  $('#flt').value=flt;$('#q').oninput=e=>{q=e.target.value;countList()};$('#flt').onchange=e=>{flt=e.target.value;countList()};countList()}
+function countList(){const s=q.trim().toLowerCase(),old=Date.now()-L.recount_days*864e5;
+  const R=sorted(here()).filter(i=>(!s||[i.name,i.section,i.item_no,i.mfr_no].join(' ').toLowerCase().includes(s))&&(flt==='all'||(flt==='low'&&st(i).need>0)||(flt==='none'&&!i.counted_at)||(flt==='old'&&(!i.counted_at||new Date(i.counted_at)<old))));
+  let h='',sec=null;for(const i of R){if(i.section!==sec){h+=(sec!==null?'</div>':'')+`<h3>${esc(i.section)}</h3><div class="list">`;sec=i.section}h+=countRow(i)}
+  $('#cl').innerHTML=R.length?h+'</div>':'<div class="empty">No items match.</div>'}
+function redraw(i){const f=()=>$(`.row.c[data-id="${i.id}"]`);if(f()?.contains(document.activeElement))document.activeElement.blur();const r=f();if(r)r.outerHTML=countRow(i);badges()}
+const itemOf=el=>D.items.find(i=>i.id===el.closest('[data-id]')?.dataset.id);
+function touch(i,row){const s=st(i);row.querySelector('.stc').outerHTML=chip(s.s);row.querySelector('.cby').textContent='Counted just now by you';badges()}
+M.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.go)return go(b.dataset.go);
+  if(view!=='count')return;const i=itemOf(b);if(!i)return;const row=b.closest('.row');
+  if(b.dataset.s){const n=row.querySelector('.cnt input'),v=Math.max(0,(parseInt(n.value)||0)+ +b.dataset.s);n.value=v;saveCount(i,{on_hand:v});return touch(i,row)}
+  if('add' in b.dataset){i.lots=drafts[i.id]=[...(i.lots||[]),{q:'',exp:null}];redraw(i);const x=$$(`.row.c[data-id="${i.id}"] .lot input`);x[x.length-1].focus();return}
+  if('zero' in b.dataset){saveCount(i,{lots:[]});return redraw(i)}
+  if('del' in b.dataset){const l=[...i.lots];l.splice(+b.closest('.lot').dataset.k,1);saveCount(i,{lots:l});return redraw(i)}
+  if('hist' in b.dataset){const o=row.querySelector('.hist');if(o)return o.remove();
+    try{const H=await rpc('supply_item_history',{p_item:i.id});row.insertAdjacentHTML('beforeend',`<div class="hist meta" style="grid-column:1/-1">${H.length?'<b>Recent counts</b><br>'+H.slice(0,12).map(h=>`${when(h.at)}: ${h.qty} ${h.by?'('+esc(h.by)+')':''}`).join('<br>'):'No counts yet.'}</div>`)}catch(x){toast(x.message)}}});
+M.addEventListener('change',e=>{if(view!=='count')return;const t=e.target,i=itemOf(t);if(!i)return;const lot=t.closest('.lot');
+  if(lot){const k=+lot.dataset.k,v=parseInt(lot.querySelector('input').value),m=lot.querySelector('[data-mo]').value,y=lot.querySelector('[data-yr]').value,l=[...i.lots];
+    l[k]={q:v>0?v:'',exp:m&&y?y+'-'+m:null,m,y};
+    if(v>0&&!m===!y){saveCount(i,{lots:l});redraw(i)}else{i.lots=drafts[i.id]=l}return}          // wait for both month and year
+  if(t.type==='number'){if(t.value==='')return;const v=Math.max(0,Math.round(+t.value)||0);t.value=v;saveCount(i,{on_hand:v});touch(i,t.closest('.row'))}});
+
+// ---------- order ----------
+function orderV(){const oo=onOrder(),H=sorted(here());
+  for(const i of H){const n=st(i).need;if(n>0&&!order[i.id])order[i.id]={on:!oo[i.id],qty:n}}
+  if(showAll===null)showAll=H.length>0&&H.every(i=>i.par==null);             // no pars yet: check items off the full list
+  if(showAll)for(const i of H)order[i.id]=order[i.id]||{on:false,qty:1};
+  const R=H.filter(i=>order[i.id]&&(showAll||order[i.id].on||st(i).need>0)),sel=R.filter(i=>order[i.id].on);let sec=null;
+  M.innerHTML=(L.has_contact?`<p class="meta">Goes to <b>${esc(L.contact)}</b> by email from Connect.</p>`:`<div class="say">This list has no ordering contact yet. Requests are saved here but nobody is emailed. An admin can add the contact in Admin, Supplies.</div>`)
+  +`<div class="tools${showAll?' hide':''}"><input class="gr" id="aq" list="al" placeholder="Add another item" aria-label="Add another item"><datalist id="al">${H.filter(i=>!R.includes(i)).map(i=>`<option value="${esc(i.name)}">`).join('')}</datalist><button id="ab">Add</button></div><p style="margin:0 0 10px"><button id="sa">${showAll?'Show only below par and chosen':'Show all items'}</button></p>`
+  +(R.length?`<div class="list">${R.map(i=>{const s=st(i),o=order[i.id],hd=showAll&&i.section!==sec?`<h3 style="margin:0;padding:12px 14px 4px;background:var(--alt);border-top:1px solid var(--line)">${esc(sec=i.section)}</h3>`:'';return`${hd}<div class="ord" data-id="${i.id}"><input type="checkbox"${o.on?' checked':''} aria-label="Order ${esc(i.name)}"><div>${pic(i)}<div class="nm">${esc(i.name)}</div><div class="meta">${esc([i.unit,s.on!=null?`on hand ${s.on} of ${i.par??'no par'}`:'not counted',i.vendor,numTxt(i),i.price!=null?'last price '+money(i):''].filter(Boolean).join(' · '))}${link(i)}</div>${oo[i.id]?`<span class="chip a">Already requested ${day(oo[i.id].created_at)}</span>`:''}</div><input type="number" inputmode="numeric" min="1" value="${o.qty}" aria-label="Quantity"></div>`}).join('')}</div>`:'<div class="box empty">Nothing is below par from the latest counts. Press Show all items to order something else.</div>')
+  +`<div class="box" style="margin-top:12px"><label>Note (optional)<textarea id="on" rows="2" maxlength="1000">${esc(note)}</textarea></label><p style="margin:10px 0 0"><button class="go" id="os"${sel.length?'':' disabled'}>Send order request (${sel.length})</button></p></div>`;
+  const upd=()=>{const n=H.filter(i=>order[i.id]?.on).length;$('#os').disabled=!n;$('#os').textContent=`Send order request (${n})`;key=null};
+  $$('.ord').forEach(r=>{const o=order[r.dataset.id],[c,n]=r.querySelectorAll('input');c.onchange=()=>{o.on=c.checked;upd()};n.onchange=()=>{o.qty=n.value=Math.max(1,Math.round(+n.value)||1);c.checked=o.on=true;upd()}});
+  $('#sa').onclick=()=>{showAll=!showAll;render()};
+  $('#on').oninput=e=>{note=e.target.value;key=null};
+  $('#ab').onclick=()=>{const v=$('#aq').value.trim().toLowerCase(),i=H.find(x=>x.name.toLowerCase()===v);if(!i)return toast('Pick an item from the list');order[i.id]={on:true,qty:Math.max(1,st(i).need)};key=null;orderKeep()};
+  $('#os').onclick=async e=>{const b=e.target,lines=H.filter(i=>order[i.id]?.on).map(i=>({item:i.id,qty:order[i.id].qty}));b.disabled=true;b.textContent='Sending…';
+    if(Object.keys(pend).length)await flush();key=key||crypto.randomUUID();
+    try{const r=await rpc('supply_send',{p_list:L.id,p_place:place,p_lines:lines,p_note:note,p_key:key});order={};note='';key=null;view='requests';history.replaceState(null,'','#requests');await load();
+      say(r.emailed?`<b>Order request sent.</b> Connect is emailing ${esc(L.contact)} now; it can take a minute or two.`:'<b>Saved, but nobody was emailed</b> because this list has no contact. Use Copy list below to send it yourself.',r.emailed?'good':'');scrollTo(0,0)}
+    catch(x){say(esc(x.message),'bad');scrollTo(0,0);b.disabled=false;b.textContent=`Send order request (${lines.length})`}}}
+const orderKeep=()=>render();
+
+// ---------- requests ----------
+const RS={open:['a','Open'],ordered:['','Ordered'],received:['ok','Received'],cancelled:['','Cancelled']};
+const plain=r=>r.lines.map(l=>[l.vendor,l.item_no||l.mfr_no,l.qty,l.unit,l.name].map(x=>x??'').join('\t')).join('\n');
+function requests(){M.innerHTML=D.requests.length?D.requests.map(r=>{const bad=r.emails.filter(e=>e.status==='failed'||e.status==='skipped'),wait=r.emails.some(e=>e.status==='relay');
+    const b=(s,t,c)=>`<button data-rs="${s}"${c?' class="go"':''}>${t}</button>`;
+    return`<div class="box" data-r="${r.id}"><div class="nm">${esc(r.place||L.name)} <span class="chip ${RS[r.status][0]}">${RS[r.status][1]}</span></div><div class="meta">${when(r.created_at)}${r.by?' by '+esc(r.by):''}${r.status!=='open'&&r.status_at?` · ${RS[r.status][1].toLowerCase()} ${day(r.status_at)}${r.status_by?' by '+esc(r.status_by):''}`:''}</div>
+    ${bad.length?`<div class="say bad" style="margin:8px 0 0">The email to ${esc(bad.map(e=>e.to).join(', '))} did not go through. Copy the list and send it yourself.</div>`:r.emails.length?`<div class="meta">${wait?'Emailing':'Emailed'} ${esc(r.emails.map(e=>e.to).join(', '))}</div>`:''}
+    <details${r.status==='open'?' open':''}><summary style="min-height:36px;cursor:pointer;font-weight:600">${r.lines.length} item${r.lines.length===1?'':'s'}</summary><ul>${r.lines.map(l=>`<li>${l.qty} ${esc(l.unit)}: ${esc(l.name)} <span class="meta">${esc([l.vendor,l.item_no||l.mfr_no].filter(Boolean).join(' '))}</span></li>`).join('')}</ul></details>
+    ${r.note?`<div>Note: ${esc(r.note)}</div>`:''}<div class="tools" style="margin-bottom:0">${manage()?(r.status==='open'?b('ordered','Mark ordered',1)+b('cancelled','Cancel it'):r.status==='ordered'?b('received','Mark received',1)+b('open','Back to open'):b('open','Reopen')):''}<button data-cp>Copy list</button></div></div>`}).join(''):'<div class="box empty">No order requests yet.</div>';
+  $$('[data-rs]').forEach(b=>b.onclick=async()=>{if(b.dataset.rs==='cancelled'&&!sure(b,'Tap again to cancel'))return;b.disabled=true;try{await rpc('supply_request_status',{p_id:+b.closest('[data-r]').dataset.r,p_status:b.dataset.rs});say('');await load()}catch(x){b.disabled=false;toast(x.message)}});
+  $$('[data-cp]').forEach(b=>b.onclick=async()=>{const r=D.requests.find(x=>x.id==b.closest('[data-r]').dataset.r);try{await navigator.clipboard.writeText(plain(r));toast('Copied. Paste into an email or spreadsheet.')}catch{b.insertAdjacentHTML('afterend',`<pre style="width:100%">${esc(plain(r))}</pre>`);b.remove()}})}
+
+// ---------- item form (suggest, approve, add, edit) ----------
+const opts=k=>[...new Set(D.items.map(i=>i[k]).filter(Boolean))].sort(cmp).map(v=>`<option value="${esc(v)}">`).join('');
+function form(i,o={}){return`<div class="g"><label class="w">Item name<input data-f="name" maxlength="200" value="${esc(i.name)}" placeholder="Include the size"></label>
+  ${L.places.length?`<label>Where<select data-f="place">${L.places.map(p=>`<option${p===(i.place||place)?' selected':''}>${esc(p)}</option>`).join('')}</select></label>`:''}
+  <label>Section<input data-f="section" list="dsec" value="${esc(i.section)}" placeholder="General"></label><label>Par<input data-f="par" inputmode="numeric" value="${esc(i.par)}" placeholder="Blank = none"></label><label>Count unit<input data-f="unit" value="${esc(i.unit)}" placeholder="each, box, case"></label>
+  <label>Vendor<input data-f="vendor" list="dven" value="${esc(i.vendor)}" placeholder="Pick or type"></label><label>Vendor item #<input data-f="item_no" value="${esc(i.item_no)}"></label>
+  ${o.full?`<label>Manufacturer #<input data-f="mfr_no" value="${esc(i.mfr_no)}"></label><label>Sold as<input data-f="pack" value="${esc(i.pack)}" placeholder="10/box"></label><label>Last known price<input data-f="price" inputmode="decimal" value="${i.price!=null?Number(i.price).toFixed(2):''}" placeholder="12.50"></label><label class="w">Product link<input data-f="url" type="url" value="${esc(i.url)}" placeholder="https://"></label>`:''}${o.note?`<label class="w">Why it is needed (optional)<input data-f="note" maxlength="500" value="${esc(i.note)}"></label>`:''}
+  <label class="ck w"><input type="checkbox" data-f="track_exp"${i.track_exp?' checked':''}> Track expiration dates</label></div><datalist id="dsec">${opts('section')}</datalist><datalist id="dven">${(D.vendors||[]).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`}
+const read=el=>Object.fromEntries([...el.querySelectorAll('[data-f]')].map(f=>[f.dataset.f,f.type==='checkbox'?f.checked:f.value.trim()]));
+async function act(b,fn,ok){b.disabled=true;try{await fn();toast(ok);edit=null;await load()}catch(x){b.disabled=false;toast(x.message)}}
+function suggest(){const P=D.suggestions.filter(s=>s.status==='pending'),done=D.suggestions.filter(s=>s.status!=='pending');
+  M.innerHTML=(manage()&&P.length?`<h2>Waiting for your OK <small>${P.length}</small></h2>${P.map(s=>`<div class="box" data-sg="${s.id}"><p class="meta" style="margin-top:0">From ${esc(s.by||'a member')}, ${day(s.created_at)}${s.note?': “'+esc(s.note)+'”':''}</p>${form(s)}<div class="tools"><button class="go" data-ok>Add to the list</button><button data-no>Decline</button></div></div>`).join('')}`:'')
+  +`<h2>Suggest an item</h2><div class="box" id="sf">${form({unit:''},{note:1})}<div class="tools"><button class="go" id="sgo">Send suggestion</button></div></div>`
+  +(!manage()&&P.length?`<h2>Your suggestions</h2><div class="list">${P.map(s=>`<div class="row"><div class="nm">${esc(s.name)}</div><span class="chip a">Waiting</span></div>`).join('')}</div>`:'')
+  +(done.length?`<h2>Decided</h2><div class="list">${done.slice(0,30).map(s=>`<div class="row"><div class="nm">${esc(s.name)}</div><span class="chip ${s.status==='approved'?'ok':''}">${s.status==='approved'?'Added':'Declined'}</span></div>`).join('')}</div>`:'');
+  $('#sgo').onclick=e=>act(e.target,()=>rpc('supply_suggest',{p_list:L.id,p:read($('#sf'))}),'Suggestion sent');
+  $$('[data-sg]').forEach(x=>{x.querySelector('[data-ok]').onclick=e=>act(e.target,()=>rpc('supply_suggest_decide',{p_id:+x.dataset.sg,p_approve:true,p:read(x)}),'Added to the list');x.querySelector('[data-no]').onclick=e=>{if(sure(e.target,'Tap again to decline'))act(e.target,()=>rpc('supply_suggest_decide',{p_id:+x.dataset.sg,p_approve:false}),'Declined')}})}
+
+// ---------- items (manage) ----------
+const COLS=['name','par','unit','section','vendor','item_no','price'];
+function parse(t){let R=t.replace(/\r/g,'').split('\n').filter(x=>x.trim()).map(x=>x.split('\t').map(c=>c.trim()));
+  if(R.length&&/^(item|name|item name|description)$/i.test(R[0][0]))R=R.slice(1);return R.map(c=>Object.assign(Object.fromEntries(COLS.map((k,n)=>[k,c[n]||''])),L.places.length?{place}:{}))}
+function items(){
+  if(edit==='paste'){M.innerHTML=`<div class="box"><h2 style="margin-top:0">Paste from a spreadsheet${place?' into '+esc(place):''}</h2><p class="meta">In Excel, put the columns in this order: <b>Item name, Par, Count unit, Section, Vendor, Item #, Price</b>. Only the name is required. Copy the rows and paste them here. Items already on the list are skipped.</p><textarea id="pt" rows="9" aria-label="Pasted rows"></textarea><p id="pv" class="meta">Nothing pasted yet.</p><div class="tools"><button class="go" id="pgo" disabled>Add items</button><button id="pno">Back</button></div></div>`;
+    $('#pt').oninput=e=>{const R=parse(e.target.value),bad=R.filter(r=>r.par&&!/^\d+$/.test(r.par));$('#pgo').disabled=!R.length||bad.length>0;$('#pgo').textContent=`Add ${R.length} item${R.length===1?'':'s'}`;
+      $('#pv').innerHTML=!R.length?'Nothing pasted yet.':bad.length?`Par must be a whole number. Check: ${esc(bad.slice(0,3).map(r=>r.name+' ('+r.par+')').join(', '))}`:`First one reads as: <b>${esc(R[0].name)}</b>, par ${esc(R[0].par||'none')}, count unit ${esc(R[0].unit||'each')}, section ${esc(R[0].section||'General')}`};
+    $('#pgo').onclick=async e=>{e.target.disabled=true;try{const r=await rpc('supply_items_add',{p_list:L.id,p_rows:parse($('#pt').value)});edit=null;toast(`Added ${r.added}${r.skipped?', skipped '+r.skipped+' already there':''}`);load()}catch(x){e.target.disabled=false;toast(x.message)}};$('#pno').onclick=()=>{edit=null;render()};return}
+  if(edit){const i=edit.id?D.items.find(x=>x.id===edit.id):{unit:'each'};if(!i){edit=null;return items()}
+    M.innerHTML=`<div class="box" id="ef"><h2 style="margin-top:0">${edit.id?'Change item':'Add an item'}</h2>${form(i,{full:1})}<div class="tools"><button class="go" id="es">Save</button><button id="en">Back</button>${edit.id?'<button id="er" style="margin-left:auto;color:var(--red)">Remove from list</button>':''}</div></div>`;
+    $('#es').onclick=e=>act(e.target,()=>rpc('supply_item_save',{p_list:L.id,p_id:edit.id||null,p:read($('#ef'))}),'Saved');$('#en').onclick=()=>{edit=null;render()};
+    if(edit.id)$('#er').onclick=e=>{if(sure(e.target,'Tap again to remove'))act(e.target,()=>rpc('supply_item_save',{p_list:L.id,p_id:edit.id,p:{archived:true}}),'Removed. Its count history is kept.')};return}
+  const R=sorted(here());let sec=null,h='';for(const i of R){if(i.section!==sec){h+=(sec!==null?'</div>':'')+`<h3>${esc(i.section)}</h3><div class="list">`;sec=i.section}
+    h+=`<div class="row"><div>${pic(i)}<div class="nm">${esc(i.name)}</div><div class="meta">${esc([i.vendor,numTxt(i),money(i),i.track_exp?'tracks expirations':''].filter(Boolean).join(' · '))}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="par">par ${i.par??'not set'}<br>${esc(i.unit)}</span><button data-e="${i.id}" aria-label="Change ${esc(i.name)}">Edit</button></div></div>`}
+  M.innerHTML=`<div class="tools"><button class="go" id="ia">+ Add an item</button><button id="ip">Paste from a spreadsheet</button><button id="ix">Download list</button></div>${R.length?h+'</div>':'<div class="box empty">No items here yet.</div>'}`;
+  $('#ia').onclick=()=>{edit={};render();$('[data-f=name]').focus()};$('#ip').onclick=()=>{edit='paste';render();$('#pt').focus()};$$('[data-e]').forEach(b=>b.onclick=()=>{edit={id:b.dataset.e};render();scrollTo(0,0)});
+  $('#ix').onclick=()=>{const c=v=>{v=String(v??'');if(/^[=+@-]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'},rows=[['Item','Where','Section','On hand','Par','Count unit','Expirations','Vendor','Item #','Mfr #','Sold as','Last known price','Price date','Link','Last counted','Counted by'],...sorted(D.items).map(i=>[i.name,i.place,i.section,st(i).on,i.par,i.unit,(i.lots||[]).map(l=>l.q+(l.exp?' exp '+l.exp:'')).join('; '),i.vendor,i.item_no,i.mfr_no,i.pack,i.price,i.price_at,i.url,when(i.counted_at),i.by])];
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(c).join(',')).join('\r\n')],{type:'text/csv'}));a.download=L.name.replace(/[^\w ]+/g,'')+' '+new Date().toLocaleDateString('en-CA')+'.csv';a.click()}}
+
+// ---------- start ----------
+let started=false;
+async function start(s){if(!s){M.innerHTML='<div class="box empty">Sign in to BAFC Connect first, then open Supplies again.<br><br><button class="go" onclick="location.href=\'./\'">Go to sign in</button></div>';return}
+  try{lists=await rpc('supply_lists')}catch(e){M.innerHTML=`<div class="box empty">${esc(e.message)}<br><br><button onclick="location.reload()">Try again</button></div>`;return}
+  if(!lists.length){M.innerHTML='<div class="box empty">You do not have access to a supply list. Ask Fred or Charles if you need it.</div>';return}
+  $('#list').innerHTML=lists.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('');$('#pick').classList.remove('hide');$('#nav').classList.remove('hide');
+  const h=location.hash.slice(1);if(HELP[h])view=h;setList(store.get('supList'));flush()}
+sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){started=false;start(null);return}if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&!started){started=!!s;start(s)}});
+}
+</script>
+</body>
+</html>

@@ -284,6 +284,26 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
       </div></div>
     </section>
 
+    <!-- ============ SUPPLIES ============ -->
+    <section data-tab="supplies" class="hide">
+      <div class="card"><h2>Supply lists <small>who counts, who orders</small></h2><div class="in">
+        <p class="note" style="margin-top:0">Each list has its own people and its own ordering contact. When someone sends an order request, Connect emails that list's contact.<br><b>Count</b>: count stock, send order requests, suggest items. <b>Manage</b>: also change items and pars, approve suggestions, and mark orders. Admins can already do everything. Items and counts are on the <a href="supplies.html">Supplies page</a>.</p>
+        <div id="suLists"></div>
+        <div class="acts"><button class="go" id="suNew">+ New list</button><label class="ck" style="margin:0"><input type="checkbox" id="suArch"> Show archived</label></div>
+        <p class="err" id="suErr" aria-live="polite"></p>
+      </div></div>
+    </section>
+
+    <!-- ============ VENDORS ============ -->
+    <section data-tab="vendors" class="hide">
+      <div class="card"><h2>Vendors <small>one list for every module</small></h2><div class="in">
+        <p class="note" style="margin-top:0">Supplies uses this list now, and future modules (assets, maintenance, purchasing) will use the same one. Change a vendor here and it changes everywhere. Account numbers, reps and notes are seen by admins only. Do not put passwords or payment details here.</p>
+        <div id="veList" style="overflow:auto"></div>
+        <div class="acts"><button class="go" id="veNew">+ New vendor</button><label class="ck" style="margin:0"><input type="checkbox" id="veArch"> Show archived</label></div>
+        <p class="err" id="veErr" aria-live="polite"></p>
+      </div></div>
+    </section>
+
     <!-- ============ GROUPS ============ -->
     <section data-tab="groups" class="hide">
       <div class="card"><h2>Message groups <small>custom groups you maintain</small></h2><div class="in">
@@ -401,7 +421,7 @@ $('#lBack').onclick=()=>{$('#sendActs').classList.remove('hide');$('#codeWrap').
 $('#lVerify').onclick=async()=>{const {error}=await sb.auth.verifyOtp({email:pending,token:$('#lCode').value.replace(/\D/g,''),type:'email'});if(error)$('#lErr').textContent='That code did not work.'};
 
 const TABS=[['people','Personnel',()=>can.admin],['access','Access',()=>can.admin],['announce','Announcements',()=>can.content],['apparatus','Apparatus',()=>can.content],
-  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.screens||isOfficer||roles.includes('preplan_editor')],['groups','Groups',()=>can.msg],
+  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.screens||isOfficer||roles.includes('preplan_editor')],['groups','Groups',()=>can.msg],['supplies','Supplies',()=>can.admin],['vendors','Vendors',()=>can.admin],
   ['stats','Statistics',()=>can.admin||can.calls||isOfficer],['reports','Reports',()=>can.admin||can.calls],['activity','Activity',()=>can.admin],['help','Checklists',()=>true]];
 const loaders={};let loaded={};
 function showTab(k){$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===k));$$('section[data-tab]').forEach(s=>s.classList.toggle('hide',s.dataset.tab!==k));
@@ -1013,6 +1033,52 @@ async function rpAdhoc(){const R=rpRange();if(!R)return;const type=$('#rpType').
       ['Mutual aid given (319 ambulance on scene, EMS calls outside LM/BA)',O.mutual_aid_given?.calls??0],['  transported by 319',(O.mutual_aid_given?.transported??0)+' ('+pct(O.mutual_aid_given?.transported||0,O.mutual_aid_given?.calls||0)+')'],
       ['2nd ambulance needed',B.times??0],['  went',B.went??0],['  cancelled',B.cancelled??0],['Calls needing 2 ambulances',B.same_call??0],['Both out (minutes)',B.minutes??0]]}
   $('#rpOut').innerHTML=rows.length?rpTable(head,rows,num):'<p class="note">Nothing in this period.</p>';RP.csv=[nm($('#rpType').selectedOptions[0].text),[head,...rows]]}
+
+// =====================================================================
+// SUPPLIES (sql/51): lists, contacts and people. Items live on supplies.html.
+// =====================================================================
+let sups=[],suOpen=null;
+loaders.supplies=async()=>{if(!people.length)await loadPeople();await loadSup()};
+async function loadSup(){const {data,error}=await sb.rpc('supply_admin');if(error){flash($('#suErr'),error.message);return}sups=data||[];renderSup()}
+function suForm(l){const P=l.people||[],has=new Set(P.map(p=>p.id));
+  return `<div class="panel" data-su="${l.id||''}"><div class="g2"><label>List name<input data-k="name" maxlength="80" value="${esc(l.name||'')}" placeholder="e.g. Fleet supplies"></label><label>Where things are kept (separate with commas, or leave blank)<input data-k="places" value="${esc((l.places||[]).join(', '))}" placeholder="e.g. BLS closet, ALS closet"></label>
+    <label>Ordering contact name<input data-k="contact_name" maxlength="80" value="${esc(l.contact_name||'')}"></label><label>Contact email (up to 5, separated by commas)<input data-k="contact_emails" value="${esc((l.contact_emails||[]).join(', '))}" inputmode="email" placeholder="name@brynathynfire.org"></label>
+    <label>Flag items not counted in (days)<input data-k="recount_days" type="number" min="1" max="365" value="${l.recount_days||14}"></label></div>
+    <div class="acts"><button class="go" data-su-save>Save</button>${l.id?`<button data-su-arch>${l.archived?'Bring back':'Archive'}</button>`:''}<button data-su-close>Close</button></div>
+    ${l.id&&!l.archived?`<h3>People on this list</h3><table><tbody>${P.map(p=>`<tr><td><b>${esc(p.name)}</b>${p.active?'':' <span class="pill off">Inactive</span>'}</td><td style="width:170px"><select data-su-lv="${p.id}" aria-label="Access for ${esc(p.name)}"><option value="count"${p.level==='count'?' selected':''}>Count</option><option value="manage"${p.level==='manage'?' selected':''}>Manage</option><option value="off">Remove</option></select></td></tr>`).join('')||'<tr><td class="note">No one yet. Admins can still use this list.</td></tr>'}</tbody></table>
+    <div class="bar" style="margin-top:8px"><select data-su-add aria-label="Add a person"><option value="">Add a person…</option>${people.filter(p=>p.active&&!p.is_screen&&p.member_type!=='Agency'&&!has.has(p.id)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>`:''}</div>`}
+function renderSup(){const A=sups.filter(l=>!l.archived||$('#suArch').checked);
+  $('#suLists').innerHTML=`<table><thead><tr><th>List</th><th>Orders go to</th><th>People</th><th></th></tr></thead><tbody>${A.map(l=>`<tr${l.archived?' class="inact"':''}><td><b>${esc(l.name)}</b><div class="note">${l.items} item${l.items===1?'':'s'}${l.open?`, ${l.open} open request${l.open===1?'':'s'}`:''}</div></td><td>${l.contact_emails.length?esc(l.contact_emails.join(', ')):'<span class="pill lim">No contact</span>'}</td><td>${esc(l.people.filter(p=>p.active).map(p=>p.name).join(', '))||'<span class="note">Admins only</span>'}</td><td><button class="sm" data-su-open="${l.id}">Edit</button></td></tr>`).join('')}</tbody></table>`+(suOpen==='new'?suForm({}):suOpen?suForm(sups.find(l=>l.id===suOpen)||{}):'')}
+const suSay=(m,ok)=>flash($('#suErr'),m,ok);
+$('#suNew').onclick=()=>{suOpen='new';renderSup();$('[data-su] [data-k=name]').focus()};$('#suArch').onchange=renderSup;
+$('#suLists').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.suOpen){suOpen=b.dataset.suOpen;renderSup();$('[data-su]').scrollIntoView({block:'nearest'});return}
+  if('suClose' in b.dataset){suOpen=null;return renderSup()}
+  const box=b.closest('[data-su]');if(!box)return;const id=box.dataset.su||null,l=sups.find(x=>x.id===id),v=k=>box.querySelector(`[data-k=${k}]`).value.trim(),sp=k=>v(k).split(',').map(x=>x.trim()).filter(Boolean);
+  const arch='suArch' in b.dataset;if(!arch&&!('suSave' in b.dataset))return;if(arch&&!l.archived&&!sure(b,'Click again to archive'))return;
+  b.disabled=true;const {data,error}=await sb.rpc('supply_list_save',{p_id:id,p:{name:v('name'),places:sp('places'),contact_name:v('contact_name'),contact_emails:sp('contact_emails'),recount_days:v('recount_days'),archived:arch?!l.archived:!!(l&&l.archived)}});b.disabled=false;
+  if(error)return suSay(error.message);suOpen=arch?null:data.id;loaded.activity=0;await loadSup();suSay(arch?'Done. Nothing was deleted.':'Saved.',true)});
+$('#suLists').addEventListener('change',async e=>{const t=e.target,id=t.closest('[data-su]')?.dataset.su;if(!id)return;const m=t.dataset.suLv||('suAdd' in t.dataset?t.value:null);if(!m)return;
+  const {error}=await sb.rpc('supply_access_set',{p_list:id,p_member:m,p_level:t.dataset.suLv?t.value:'count'});loaded.activity=0;await loadSup();suSay(error?error.message:'Saved. It takes effect right away.',!error)});
+
+// =====================================================================
+// VENDORS (sql/50): shared by every module
+// =====================================================================
+let vends=[],veOpen=null;const VF=[['name','Name',''],['website','Website','www.example.com'],['phone','Phone',''],['account_no','Our account #',''],['rep_name','Rep',''],['rep_contact','Rep email or phone',''],['how_to_order','How to order','Online, by phone, through the rep…'],['notes','Notes','']];
+const USES={sup_items:'supply item'};
+loaders.vendors=async()=>{const {data,error}=await sb.rpc('vendor_admin');if(error){flash($('#veErr'),error.message);return}vends=data||[];renderVe()};
+const veSay=(m,ok)=>flash($('#veErr'),m,ok),veSafe=u=>/^https?:\/\//i.test(u||'')?u:'';
+function renderVe(){const A=vends.filter(v=>!v.archived||$('#veArch').checked),v=veOpen==='new'?{}:vends.find(x=>x.id===veOpen);
+  $('#veList').innerHTML=`<table><thead><tr><th>Vendor</th><th>Contact</th><th>Used by</th><th></th></tr></thead><tbody>${A.map(x=>`<tr${x.archived?' class="inact"':''}><td><b>${esc(x.name)}</b>${veSafe(x.website)?`<div class="note"><a href="${esc(x.website)}" target="_blank" rel="noopener" style="color:inherit">${esc(x.website.replace(/^https?:\/\/(www\.)?/,''))}</a></div>`:''}</td><td>${esc([x.phone,x.rep_name,x.rep_contact].filter(Boolean).join(' · '))}${x.account_no?`<div class="note">Account ${esc(x.account_no)}</div>`:''}</td><td>${Object.entries(x.uses).map(([k,n])=>n+' '+(USES[k]||k)+(n===1?'':'s')).join(', ')||'<span class="note">Nothing yet</span>'}</td><td><button class="sm" data-ve="${x.id}">Edit</button></td></tr>`).join('')||'<tr><td colspan="4" class="note">No vendors yet.</td></tr>'}</tbody></table>`
+  +(v?`<div class="panel" id="veForm"><div class="g2">${VF.map(([k,t,h])=>`<label>${t}<input data-k="${k}" value="${esc(v[k]||'')}" placeholder="${h}"></label>`).join('')}</div><div class="acts"><button class="go" id="veSave">Save</button>${v.id?`<button id="veAr">${v.archived?'Bring back':'Archive'}</button>`:''}<button id="veX">Close</button></div>
+    ${v.id&&!v.archived?`<div class="bar" style="margin:12px 0 0"><select id="veInto" aria-label="Combine with"><option value="">Same company as another entry? Combine into…</option>${vends.filter(x=>!x.archived&&x.id!==v.id).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button id="veM">Combine</button></div>`:''}</div>`:'');
+  if(!v)return;const body=a=>Object.fromEntries([...VF.map(([k])=>[k,$(`#veForm [data-k=${k}]`).value.trim()]),['archived',a]]);
+  const run=async(b,f,a,ok)=>{b.disabled=true;const {data,error}=await sb.rpc(f,a);b.disabled=false;if(error)return veSay(error.message);veOpen=ok==='Saved.'?data.id:null;loaded.activity=0;await loaders.vendors();veSay(ok,true)};
+  $('#veSave').onclick=e=>run(e.target,'vendor_save',{p_id:v.id||null,p:body(!!v.archived)},'Saved.');$('#veX').onclick=()=>{veOpen=null;renderVe()};
+  if(v.id)$('#veAr').onclick=e=>{if(v.archived||sure(e.target,'Click again to archive'))run(e.target,'vendor_save',{p_id:v.id,p:body(!v.archived)},'Done. Nothing was deleted.')};
+  if($('#veM'))$('#veM').onclick=e=>{const to=$('#veInto').value;if(!to)return veSay('Choose the entry to keep.');if(sure(e.target,'Click again to combine'))run(e.target,'vendor_merge',{p_from:v.id,p_into:to},'Combined. Everything now points to the one you kept.')}}
+$('#veList').addEventListener('click',e=>{const b=e.target.closest('[data-ve]');if(b){veOpen=b.dataset.ve;renderVe();$('#veForm').scrollIntoView({block:'nearest'})}});
+$('#veNew').onclick=()=>{veOpen='new';renderVe();$('#veForm [data-k=name]').focus()};$('#veArch').onchange=renderVe;
 
 loaders.activity=async()=>{if(!people.length)await loadPeople();const {data,error}=await sb.from('audit_log').select('*').order('id',{ascending:false}).limit(300);
   if(error){$('#lgBody').innerHTML=`<tr><td colspan="4" class="err">${esc(error.message)}</td></tr>`;return}logs=data||[];renderLogs()};

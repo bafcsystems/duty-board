@@ -138,6 +138,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
       <button type="button" data-v="up">Upcoming</button>
       <button type="button" data-map onclick="location.href='map.html'">Map</button>
       <button type="button" data-map onclick="location.href='display.html?view=me'">Station</button>
+      <button type="button" class="hide" id="supBtn" onclick="location.href='supplies.html'">Supplies</button>
       <button type="button" data-v="msgs">Messages<span class="cnt hide" id="unread"></span></button>
       <button type="button" class="act2 sp" id="addBtn">Add myself</button>
       <button type="button" class="act" id="unBtn">Report unavailability</button>
@@ -289,6 +290,7 @@ async function start(session){
   $('#who').innerHTML=`Signed in as ${esc(me.name)}${me.is_officer?' (officer)':''} · <button class="lnk" id="out">Sign out</button>`;
   sb.rpc('my_roles').then(({data})=>{canSilence=(data||[]).includes('admin')||me.is_officer;checkNoAmb();if((data||[]).length||me.is_officer){const o=$('#out');if(o&&!$('#admLink'))o.insertAdjacentHTML('beforebegin','<a id="admLink" href="admin.html" style="color:inherit">Admin</a> · ')}});
   $('#out').onclick=()=>sb.auth.signOut();
+  sb.rpc('supply_lists').then(({data})=>$('#supBtn').classList.toggle('hide',!(data||[]).length));   // only people given a supply list (sql/51)
   const {data:acc}=await sb.rpc('my_access');access=acc||{};applyAccess();
   await load();subscribe();if(access.messaging_on!==false)loadInbox();renewPush();
   if(location.hash==='#messages')setView('msgs');
