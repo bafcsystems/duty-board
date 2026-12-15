@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>BAFC Connect Admin</title>
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--alt:light-dark(#f6f7f9,#1c2127);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--bar:#1b2026;--gold:#e8b33a;--ok:#1f7a41;--amber:#b8860b;--blue:#1d4e89}
+:root{color-scheme:light;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--alt:light-dark(#f6f7f9,#1c2127);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--bar:#1b2026;--gold:#e8b33a;--ok:#1f7a41;--amber:#b8860b;--blue:#1d4e89}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
 .wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,28px) max(3vw,12px) 60px}
@@ -17,6 +17,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 h1{font:700 clamp(28px,5vw,40px)/1.05 "Barlow Condensed",sans-serif;margin:0}
 h3{font:700 19px "Barlow Condensed",sans-serif;letter-spacing:.03em;margin:18px 0 4px}
 .sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.cx .brand,.cx #tabs,.cx #who{display:none}.cx .wrap{max-width:1240px;padding:14px max(1.2vw,10px) 60px}.matrix th:first-child,.matrix td:first-child{position:sticky;left:0;background:var(--card);z-index:1}.matrix select{min-width:96px}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 14px;border-bottom:2px solid var(--line)}
 .tabs button{border:0;background:none;border-radius:6px 6px 0 0;min-height:42px;font:700 17px "Barlow Condensed",sans-serif;letter-spacing:.03em;color:var(--mute);padding:0 14px;margin-bottom:-2px;border-bottom:3px solid transparent}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
@@ -112,12 +113,12 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
 
     <!-- ============ ACCESS ============ -->
     <section data-tab="access" class="hide">
-      <div class="card"><h2>Access <small>who can do what</small></h2><div class="in">
-        <p class="note" style="margin-top:0">Every active member can already sign in to the board, see who is on duty and unavailable, send messages and set their own alerts. Tick extra access here. Changes take effect right away. There must always be at least one Admin.</p>
-        <div id="roleHelp" class="facts" style="margin-bottom:10px"></div>
+      <div class="card"><h2>Access <small>per person, per module</small></h2><div class="in">
+        <p class="note" style="margin-top:0"><b>Off</b>: not in their menu. <b>Use</b>: can open it and use it. <b>Manage</b>: can also change its settings. Rank and title make no difference. Changes save right away and reach the person within 5 minutes, or when they next open Connect.</p>
+        <div class="bar"><input id="aFind" placeholder="Search name"><select id="aShow"><option value="all">All active members</option><option value="set">Anyone changed from the defaults</option><option value="admin">Admins</option></select></div>
+        <p class="err" id="aErr" aria-live="polite"></p>
         <div style="overflow:auto"><table class="matrix"><thead id="aHead"></thead><tbody id="aBody"></tbody></table></div>
-        <div class="bar" style="margin-top:12px"><select id="aAdd"></select><button id="aAddBtn">Add to this list</button></div>
-        <p class="err" id="aErr"></p>
+        <div id="aHelp" class="facts"></div>
       </div></div>
       <div class="card"><h2>Alerts, messaging and calendars <small>per person</small></h2><div class="in">
         <p class="note" style="margin-top:0"><b>Call alerts</b> and <b>Messaging</b> are on for everyone unless switched off here. Call alerts off: no push or text alerts, but they still see calls on the board. Messaging off: they receive nothing (messages and reminders) and cannot send; they stay in their groups and are skipped while it is off. Members still choose their own email, text, push and quiet hours under My alerts.<br><b>Calendars</b>: Off, View or Edit on each Google calendar (Birthdays is never shared). Admins already manage every calendar. Changes are saved here; until the calendar sync is switched on, add or remove the share in Google Calendar yourself (the Sync column shows what still needs doing).<br><b>Outside agencies</b>: add them in Personnel with Type "Outside agency", one shared login per agency. They never appear on the roster or in staffing counts. "On duty now only" limits them to the current crew; the end date shuts their sign-in off after that day.</p>
@@ -294,6 +295,18 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
       </div></div>
     </section>
 
+    <!-- ============ MODULES ============ -->
+    <section data-tab="modules" class="hide">
+      <div class="card"><h2>Modules <small>the Connect menu</small></h2><div class="in">
+        <p class="note" style="margin-top:0">This one list builds the menu on every page. <b>New members start with</b> is what anyone gets unless you set them by name under Access, so changing it affects everyone not set by name.</p>
+        <p class="err" id="moErr" aria-live="polite"></p>
+        <div style="overflow:auto"><table><thead><tr><th>Module</th><th>Order</th><th>Status</th><th>New members start with</th></tr></thead><tbody id="moBody"></tbody></table></div>
+        <h3 style="margin:18px 0 0">Add a module</h3>
+        <div class="g4"><label>Name<input id="moName" maxlength="30" placeholder="Assets"></label><label>Short name<input id="moKey" maxlength="30" placeholder="assets"></label><label>Page address on this site<input id="moUrl" placeholder="assets.html"></label><label>Icon<select id="moIcon"></select></label></div>
+        <div class="acts"><button class="go" id="moAdd">Add, switched off</button><span class="note">It stays hidden until you set it to Beta or Live.</span></div>
+      </div></div>
+    </section>
+
     <!-- ============ VENDORS ============ -->
     <section data-tab="vendors" class="hide">
       <div class="card"><h2>Vendors <small>one list for every module</small></h2><div class="in">
@@ -390,14 +403,13 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="shell.js?v=20261215a"></script>
 <script>
 {
 const SUPABASE_URL='https://svdbmigojyttlqftuvxb.supabase.co';
 const SUPABASE_KEY='sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5';
 const TOWNS={BRYA:'Bryn Athyn',LMOR:'Lower Moreland Township',UMOR:'Upper Moreland Township',ABGN:'Abington Township',CHEL:'Cheltenham Township',UDUB:'Upper Dublin Township',HATB:'Hatboro',SHAM:'Upper Southampton Township',PHIL:'Philadelphia'};
-const ROLES=[['admin','Admin','Everything, including Personnel, Access and the activity log'],['message_admin','Message admin','No hourly message limit; manages message groups'],
-  ['screen_manager','Screens','Station TVs, pre-plans, hospital codes'],['content_editor','Content','Announcements and apparatus status'],
-  ['calendar_admin','Calendar','Reminder rules and per-event reminders'],['call_viewer','Call details','Call pages and call details while dispatch alerts are limited'],['preplan_editor','Pre-plan editor','Add and move hydrant and marker pins from the map on their phone']];
+const ROLES=[['admin','Admin','Everything'],['call_viewer','Call details','Call pages and call details']];
 const QUALS=['INT','EXT','AO','FF','Fire Police'];
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -410,7 +422,7 @@ const flash=(el,msg,ok)=>{el.textContent=msg;el.classList.toggle('ok',!!ok);if(o
 // two-click confirm instead of a browser dialog
 function sure(b,label){if(b.dataset.sure)return true;b.dataset.sure=1;const t=b.textContent;b.textContent=label||'Click again to confirm';setTimeout(()=>{delete b.dataset.sure;b.textContent=t},4000);return false}
 
-let me=null,roles=[],isOfficer=false,can={};
+let me=null,roles=[],can={};
 
 // ---------- sign in ----------
 let pending='';
@@ -421,30 +433,31 @@ $('#lBack').onclick=()=>{$('#sendActs').classList.remove('hide');$('#codeWrap').
 $('#lVerify').onclick=async()=>{const {error}=await sb.auth.verifyOtp({email:pending,token:$('#lCode').value.replace(/\D/g,''),type:'email'});if(error)$('#lErr').textContent='That code did not work.'};
 
 const TABS=[['people','Personnel',()=>can.admin],['access','Access',()=>can.admin],['announce','Announcements',()=>can.content],['apparatus','Apparatus',()=>can.content],
-  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.screens||isOfficer||roles.includes('preplan_editor')],['groups','Groups',()=>can.msg],['supplies','Supplies',()=>can.admin],['vendors','Vendors',()=>can.admin],
-  ['stats','Statistics',()=>can.admin||can.calls||isOfficer],['reports','Reports',()=>can.admin||can.calls],['activity','Activity',()=>can.admin],['help','Checklists',()=>true]];
+  ['calendar','Calendar',()=>can.calendar],['screens','Screens',()=>can.screens],['preplans','Pre-planning',()=>can.preplans],['groups','Groups',()=>can.msg],['supplies','Supplies',()=>can.admin],['vendors','Vendors',()=>can.admin],['modules','Modules',()=>can.admin],
+  ['stats','Statistics',()=>can.stats],['reports','Reports',()=>can.reports],['activity','Activity',()=>can.admin],['help','Checklists',()=>true]];
 const loaders={};let loaded={};
 function showTab(k){$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===k));$$('section[data-tab]').forEach(s=>s.classList.toggle('hide',s.dataset.tab!==k));
   history.replaceState(null,'','#'+k);if(loaders[k]&&!loaded[k]){loaded[k]=1;loaders[k]()}}
 
 async function start(session){
-  if(!session){$('#login').classList.remove('hide');$('#main').classList.add('hide');return}
+  if(!session){Connect.stop();$('#login').classList.remove('hide');$('#main').classList.add('hide');return}
   $('#login').classList.add('hide');
-  const [{data:id},{data:r}]=await Promise.all([sb.rpc('my_member_id'),sb.rpc('my_roles')]);
-  const {data:m}=await sb.from('members').select('id,name,is_officer').eq('id',id).maybeSingle();
-  me=m;roles=r||[];isOfficer=!!m?.is_officer;const has=x=>roles.includes('admin')||roles.includes(x);
-  can={admin:roles.includes('admin'),msg:has('message_admin'),screens:has('screen_manager'),content:has('content_editor'),calendar:has('calendar_admin'),calls:has('call_viewer')};
-  if(!me||!(roles.length||isOfficer)){$('#sub').textContent=(session.user.email||'This account')+' does not have admin access. Ask Fred or Charles if you need it.';
+  const [{data:id},{data:r},cx]=await Promise.all([sb.rpc('my_member_id'),sb.rpc('my_roles'),Connect.start(sb)]);
+  const {data:m}=await sb.from('members').select('id,name').eq('id',id).maybeSingle();
+  me=m;roles=r||[];const ad=roles.includes('admin'),lv=k=>ad?2:Connect.level(k);   // sql/52
+  can={admin:roles.includes('admin'),msg:lv('msgs')>1,screens:lv('station')>1,content:lv('station')>1,calendar:lv('station')>1,preplans:lv('map')>1,stats:lv('stats')>0,reports:lv('stats')>1,calls:ad||roles.includes('call_viewer')};
+  const T=TABS.filter(t=>t[2]());
+  if(!me||T.length<2){$('#sub').textContent=(session.user.email||'This account')+' does not have admin access. Ask Fred or Charles if you need it.';
     $('#main').classList.remove('hide');$('#tabs').innerHTML='';$('#who').innerHTML='<button class="lnk" id="out">Sign out</button>';$('#out').onclick=()=>sb.auth.signOut();return}
   $('#main').classList.remove('hide');
   const rl=ROLES.filter(x=>roles.includes(x[0])).map(x=>x[1]);
-  $('#who').innerHTML=`Signed in as <b>${esc(me.name)}</b>${rl.length?' · '+esc(rl.join(', ')):' · officer'} · <button class="lnk" id="out">Sign out</button>`;
+  $('#who').innerHTML=`Signed in as <b>${esc(me.name)}</b>${rl.length?' · '+esc(rl.join(', ')):''} · <button class="lnk" id="out">Sign out</button>`;
   $('#out').onclick=()=>sb.auth.signOut();
-  const T=TABS.filter(t=>t[2]());
   $('#tabs').innerHTML=T.map(t=>`<button role="tab" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
   $$('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
-  const want=location.hash.slice(1);showTab(T.some(t=>t[0]===want)?want:T[0][0]);
+  const want=location.hash.slice(1);showTab(T.some(t=>t[0]===want)?want:T[0][0]);open=T;
 }
+let open=null;addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(open&&open.some(t=>t[0]===h))showTab(h)});
 sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){location.hash='';location.reload();return}if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN')start(s)});
 
 // =====================================================================
@@ -474,7 +487,7 @@ function editPerson(p){
     <div class="g3"><label>Platoon<select id="fPlt">${sel(p.platoon,[['','Not set (learned from ESO)'],['A','A'],['B','B'],['C','C'],['D','D'],['None','No platoon (per diem, day staff)'],['Volunteer','Volunteer'],['Admin','Admin']])}</select></label>
       <label>Type<select id="fType">${sel(p.member_type,[['Employee','Employee'],['Volunteer','Volunteer'],['Agency','Outside agency (shared login)']])}</select></label><div></div></div>
     <label>Fire qualifications</label><div class="ckrow">${QUALS.map(q=>`<label class="ck"><input type="checkbox" data-q="${esc(q)}"${(p.fire_quals||[]).includes(q)?' checked':''}> ${esc(q)}</label>`).join('')}</div>
-    <div class="ckrow"><label class="ck"><input type="checkbox" id="fOff"${p.is_officer?' checked':''}> Officer (listed as a Lieutenant/officer on the board)</label>
+    <div class="ckrow"><label class="ck"><input type="checkbox" id="fOff"${p.is_officer?' checked':''}> Officer (a label only; what they can do is set under Access)</label>
       <label class="ck"><input type="checkbox" id="fScreen"${p.is_screen?' checked':''}> Station TV sign-in account (never shown as a person)</label>
       <label class="ck"><input type="checkbox" id="fActive"${p.active?' checked':''}> Active</label></div>
     ${n?'':`<div class="facts"><span>Last sign-in <b>${p.last_sign_in?esc(when(p.last_sign_in)):'never'}</b></span><span>Phone alerts on <b>${p.push_devices||0}</b> device${p.push_devices===1?'':'s'}</span><span>Mobile <b>${p.mobile_last4?'ending '+esc(p.mobile_last4):'none'}</b></span><span>Access ${rolePills(p)||'<b>member</b>'}</span>${p.updated_at?`<span>Last edited <b>${esc(when(p.updated_at))}</b></span>`:''}</div>`}
@@ -497,7 +510,7 @@ function editPerson(p){
 // =====================================================================
 // ACCESS
 // =====================================================================
-loaders.access=async()=>{if(!people.length)await loadPeople();renderAccess();loadAccessFlags()};
+loaders.access=async()=>{if(!people.length)await loadPeople();loadMatrix();loadAccessFlags()};
 // ---------- per-person alerts, messaging and calendars (sql/36) ----------
 const CALS=['Training','Meetings','Events','COPE','Inspections'];
 let acc=[];
@@ -527,20 +540,41 @@ $('#xBody').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.e)return saveFlag(t.dataset.e,{access_expires:t.value},t)});
 $('#xFind').oninput=renderFlags;$('#xShow').onchange=renderFlags;
 
-const shown=new Set();
-function renderAccess(){
-  $('#roleHelp').innerHTML=ROLES.map(r=>`<span><b>${esc(r[1])}</b>: ${esc(r[2])}</span>`).join('');
-  $('#aHead').innerHTML=`<tr><th>Member</th>${ROLES.map(r=>`<th>${esc(r[1])}</th>`).join('')}</tr>`;
-  const L=people.filter(p=>p.active&&!p.is_screen&&((p.roles||[]).length||shown.has(p.id)));
-  $('#aBody').innerHTML=L.map(p=>`<tr><td><b>${esc(p.name)}</b><div class="note">${esc(p.title||'')}</div></td>${ROLES.map(r=>`<td><input type="checkbox" data-m="${p.id}" data-r="${r[0]}"${(p.roles||[]).includes(r[0])?' checked':''} aria-label="${esc(r[1])} for ${esc(p.name)}"></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${ROLES.length+1}" class="note">No one has extra access yet.</td></tr>`;
-  $('#aAdd').innerHTML='<option value="">Add a person…</option>'+people.filter(p=>p.active&&!p.is_screen&&!(p.roles||[]).length&&!shown.has(p.id)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
-}
-$('#aBody').addEventListener('change',async e=>{const c=e.target.closest('[data-r]');if(!c)return;$('#aErr').textContent='';c.disabled=true;
-  const {data,error}=await sb.rpc('admin_set_role',{p_member:c.dataset.m,p_role:c.dataset.r,p_on:c.checked});c.disabled=false;
-  if(error){c.checked=!c.checked;flash($('#aErr'),error.message);return}
-  const p=people.find(x=>x.id===c.dataset.m);p.roles=data||[];loaded.activity=0;flash($('#aErr'),'Saved. '+p.name+' now has: '+((p.roles.map(r=>(ROLES.find(x=>x[0]===r)||[0,r])[1]).join(', '))||'member access only')+'.',true);
-  if(c.dataset.m===me.id&&c.dataset.r==='admin'&&!c.checked)location.reload()});
-$('#aAddBtn').onclick=()=>{const id=$('#aAdd').value;if(!id)return;shown.add(id);renderAccess();flash($('#aErr'),'Now tick the access '+people.find(x=>x.id===id).name+' needs.',true)};
+// ---------- module access (sql/52) ----------
+let MX={modules:[],people:[]};const LV=['Off','Use','Manage'];
+async function loadMatrix(){const {data,error}=await sb.rpc('module_access_list');if(error){flash($('#aErr'),error.message);return}MX=data;renderMatrix()}
+function renderMatrix(){const C=MX.modules.filter(m=>['person','supplies'].includes(m.set_by)&&m.status!=='off'),q=$('#aFind').value.trim().toLowerCase(),w=$('#aShow').value;
+  $('#aHead').innerHTML=`<tr><th>Member</th>${C.map(m=>`<th>${esc(m.name)}</th>`).join('')}<th>Call details</th><th>Admin</th></tr>`;
+  const L=MX.people.filter(p=>(!q||p.name.toLowerCase().includes(q))&&(w==='all'||(w==='admin'?p.admin:p.set.length||p.calls||p.admin||p.levels.supplies)));
+  $('#aBody').innerHTML=L.map(p=>`<tr><td><b>${esc(p.name)}</b><div class="note">${esc(p.type==='Agency'?'Outside agency':p.title||'')}</div></td>${C.map(m=>{const v=p.levels[m.key];
+    if(p.admin)return'<td class="note">Everything</td>';if(p.onduty_only&&m.key!=='home')return'<td class="note">Off</td>';
+    if(m.set_by==='supplies')return`<td class="note">${v?LV[v]:'Off'}<br><a href="#supplies" style="color:inherit">Set by list</a></td>`;
+    return`<td><select data-am="${esc(m.key)}" data-p="${p.id}" aria-label="${esc(m.name)} for ${esc(p.name)}">${LV.map((t,i)=>i>m.levels||(m.key==='home'&&!i)?'':`<option value="${i}"${i===v?' selected':''}>${t}</option>`).join('')}</select></td>`}).join('')}
+    <td>${p.admin?'<span class="note">Everything</span>':`<input type="checkbox" data-ar="call_viewer" data-p="${p.id}"${p.calls?' checked':''} aria-label="Call details for ${esc(p.name)}">`}</td><td><input type="checkbox" data-ar="admin" data-p="${p.id}"${p.admin?' checked':''} aria-label="Admin for ${esc(p.name)}"></td></tr>`).join('')||`<tr><td colspan="${C.length+3}" class="note">No one matches.</td></tr>`;
+  const X={home:'Manage: change anyone’s entries, adjust the roster, silence the no-ambulance alarm, see station screen warnings.',msgs:'Manage: groups, and no hourly message limit. Off also stops messages reaching them.',map:'Manage: add and change pins and pre-plans.',station:'Manage: announcements, calendar reminders and the TVs.',supplies:'Set per list under Supplies.',stats:'Manage: also Reports.'};
+  $('#aHelp').innerHTML=C.filter(m=>X[m.key]).map(m=>`<span><b>${esc(m.name)}</b>: ${X[m.key]}</span>`).join('')+'<span><b>Call details</b>: call pages and call details while dispatch alerts are limited.</span><span><b>Admin</b>: everything, for everyone.</span>'}
+$('#aFind').oninput=renderMatrix;$('#aShow').onchange=renderMatrix;
+$('#aBody').addEventListener('click',e=>{const c=e.target.closest('[data-ar=admin]');if(c&&!c.dataset.sure){e.preventDefault();c.dataset.sure=1;flash($('#aErr'),`Click again to ${c.checked?'make '+MX.people.find(p=>p.id===c.dataset.p).name+' an admin with full access':'remove admin from '+MX.people.find(p=>p.id===c.dataset.p).name}.`);setTimeout(()=>delete c.dataset.sure,5000)}});
+$('#aBody').addEventListener('change',async e=>{const c=e.target,p=MX.people.find(x=>x.id===c.dataset.p);if(!p)return;c.disabled=true;
+  const {error}=c.dataset.am?await sb.rpc('module_access_set',{p_member:p.id,p_module:c.dataset.am,p_level:+c.value}):await sb.rpc('admin_set_role',{p_member:p.id,p_role:c.dataset.ar,p_on:c.checked});
+  await loadMatrix();loaded.activity=0;if(c.dataset.ar)loadPeople();if(c.dataset.am==='msgs')loadAccessFlags();
+  if(error)return flash($('#aErr'),error.message);flash($('#aErr'),'Saved for '+p.name+'.',true);if(p.id===me.id)Connect.refresh()});
+
+// ---------- modules (the menu) ----------
+loaders.modules=async()=>{const {data,error}=await sb.rpc('module_access_list');if(error)return flash($('#moErr'),error.message);MX=data;renderMo()};
+function renderMo(){const M=MX.modules;
+  $('#moBody').innerHTML=M.map((m,i)=>{const up=M[i-1]?.grp===m.grp,dn=M[i+1]?.grp===m.grp,fix=['home','admin'].includes(m.key);return`<tr${m.status==='off'?' class="inact"':''}><td><div style="display:flex;gap:10px;align-items:center">${Connect.icon(m.icon)}<div><input data-mn="${esc(m.key)}" value="${esc(m.name)}" maxlength="30" aria-label="Name of ${esc(m.name)}" style="min-width:140px"><div class="note">${esc(m.url)}</div></div></div></td>
+    <td style="white-space:nowrap"><button class="sm" data-mv="${i}" data-d="-1"${up?'':' disabled'} aria-label="Move ${esc(m.name)} up">Up</button> <button class="sm" data-mv="${i}" data-d="1"${dn?'':' disabled'} aria-label="Move ${esc(m.name)} down">Down</button></td>
+    <td>${fix?'<span class="note">Always on</span>':`<select data-ms="${esc(m.key)}" aria-label="Status of ${esc(m.name)}">${[['live','Live'],['beta','Beta'],['off','Off for everyone']].map(o=>`<option value="${o[0]}"${o[0]===m.status?' selected':''}>${o[1]}</option>`).join('')}</select>`}</td>
+    <td>${m.set_by==='person'?`<select data-md="${esc(m.key)}" aria-label="Default for ${esc(m.name)}">${LV.map((t,j)=>j>m.levels||(['home','msgs'].includes(m.key)&&!j)?'':`<option value="${j}"${j===m.default_level?' selected':''}>${t}</option>`).join('')}</select>`:`<span class="note">${{supplies:'Set per supply list',admin:'Admins',any_manage:'Anyone who manages a module',always:'Everyone'}[m.set_by]}</span>`}</td></tr>`}).join('');
+  if(!$('#moIcon').options.length)$('#moIcon').innerHTML=Connect.icons.map(n=>`<option>${esc(n)}</option>`).join('')}
+const moSave=async(k,p,msg)=>{const {error}=await sb.rpc('module_save',{p_key:k,p});if(error){flash($('#moErr'),error.message);return false}if(msg){flash($('#moErr'),msg,true);loaded.activity=loaded.access=0;await loaders.modules();Connect.refresh()}return true};
+$('#moBody').addEventListener('change',async e=>{const d=e.target.dataset;if(d.ms)await moSave(d.ms,{status:e.target.value},'Saved. Menus update within 5 minutes.');else if(d.md)await moSave(d.md,{default_level:+e.target.value},'Saved.');else if(d.mn)await moSave(d.mn,{name:e.target.value},'Saved.')});
+$('#moBody').addEventListener('click',async e=>{const b=e.target.closest('[data-mv]');if(!b)return;const i=+b.dataset.mv,G=MX.modules.filter(m=>m.grp===MX.modules[i].grp),j=G.indexOf(MX.modules[i]),k=j+ +b.dataset.d;[G[j],G[k]]=[G[k],G[j]];const base=G[0].grp==='end'?900:0;
+  b.disabled=true;for(let n=0;n<G.length;n++)if(G[n].sort!==base+(n+1)*10)if(!await moSave(G[n].key,{sort:base+(n+1)*10}))return;await loaders.modules();Connect.refresh()});
+$('#moName').oninput=()=>{const k=$('#moKey');if(!k.dataset.t)k.value=$('#moName').value.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^[^a-z]+|_+$/g,'')};$('#moKey').oninput=e=>e.target.dataset.t=1;
+$('#moAdd').onclick=async()=>{if(MX.modules.some(m=>m.key===$('#moKey').value.trim()))return flash($('#moErr'),'That short name is already used.');
+  if(await moSave($('#moKey').value.trim(),{name:$('#moName').value.trim(),url:$('#moUrl').value.trim(),icon:$('#moIcon').value},'Added. Set it to Beta or Live when it is ready.'))for(const x of['#moName','#moKey','#moUrl'])$(x).value=''};
 
 // =====================================================================
 // ANNOUNCEMENTS

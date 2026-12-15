@@ -25,10 +25,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system
 .seg{display:inline-flex;background:#2b323a;border-radius:8px;padding:3px;flex:1 1 auto}
 .seg button{flex:1;border:0;background:none;color:#cfd6dd;font:700 17px "Barlow Condensed",sans-serif;padding:0 16px;border-radius:6px;min-height:40px;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--red);color:#fff}
-nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
-nav button{flex:none;border:0;border-radius:0;background:none;color:#cfd6dd;font:600 15px Barlow,sans-serif;padding:0 13px;border-bottom:3px solid transparent;min-height:44px}
-nav button[aria-current=page]{color:#fff;border-color:var(--red)}
+#nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#nav button{flex:none;border:0;border-radius:0;background:none;color:#cfd6dd;font:600 15px Barlow,sans-serif;padding:0 13px;border-bottom:3px solid transparent;min-height:44px}
+#nav button[aria-current=page]{color:#fff;border-color:var(--red)}
 .n{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:12px;margin-left:5px}
+.cx .t1,.cx #nav{display:none!important}.cx .top{top:var(--cxh)}.cx .top .in{max-width:none;padding:0 12px}.cx .t2{padding-top:8px!important;padding-bottom:8px!important}.cx main.in{max-width:1100px}
 main.in{padding-top:14px;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 h2{font:700 21px/1.15 "Barlow Condensed",sans-serif;margin:20px 0 8px}h2 small{font:500 14px Barlow,sans-serif;color:var(--mute)}
 h3{font:700 16px Barlow,sans-serif;margin:16px 0 6px;color:var(--mute)}
@@ -76,6 +77,7 @@ pre{white-space:pre-wrap;background:var(--alt);border:1px solid var(--line);bord
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="shell.js?v=20261215a"></script>
 <script>
 {
 const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
@@ -147,10 +149,11 @@ function render(){if(!ready)return;badges();
   M.innerHTML='';({status,count,order:orderV,requests,suggest,items}[view]||status)();
   const open=store.get('supHelp-'+view,false);M.insertAdjacentHTML('afterbegin',`<details class="help" data-h="${view}"${open?' open':''}><summary>How to use this page</summary><ul>${HELP[view].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`)}
 document.addEventListener('toggle',e=>{if(e.target.dataset?.h)store.set('supHelp-'+e.target.dataset.h,e.target.open)},true);
+addEventListener('hashchange',()=>{const h=location.hash.slice(1)||'status';if(ready&&HELP[h]&&h!==view)go(h==='items'&&!manage()?'status':h)});
 function go(v){view=v;edit=null;say('');history.replaceState(null,'','#'+v);render();scrollTo(0,0)}
 function say(h,cls){$('#say').innerHTML=h?`<div class="say ${cls||''}">${h}</div>`:''}
 function setList(id){L=lists.find(l=>l.id===id)||lists[0];store.set('supList',L.id);place=L.places.includes(store.get('supPlace-'+L.id))?store.get('supPlace-'+L.id):L.places[0]||null;
-  $('#list').value=L.id;$('#places').innerHTML=L.places.map(p=>`<button data-p="${esc(p)}">${esc(p)}</button>`).join('');order={};note='';key=null;edit=null;q='';showAll=null;ready=false;D={items:[],requests:[],suggestions:[]};M.innerHTML='<div class="empty">Loading…</div>';if(view==='items'&&!manage())view='status';load()}
+  $('#list').value=L.id;$('#places').innerHTML=L.places.map(p=>`<button data-p="${esc(p)}">${esc(p)}</button>`).join('');order={};note='';key=null;edit=null;q='';showAll=null;ready=false;D={items:[],requests:[],suggestions:[]};M.innerHTML='<div class="empty">Loading…</div>';if(view==='items'&&!manage()){view='status';history.replaceState(null,'','#status')}load()}
 $('#list').onchange=e=>{say('');setList(e.target.value)};
 $('#places').onclick=e=>{const b=e.target.closest('button');if(!b)return;place=b.dataset.p;store.set('supPlace-'+L.id,place);order={};key=null;edit=null;render()};
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)};
@@ -283,7 +286,8 @@ function items(){
 
 // ---------- start ----------
 let started=false;
-async function start(s){if(!s){M.innerHTML='<div class="box empty">Sign in to BAFC Connect first, then open Supplies again.<br><br><button class="go" onclick="location.href=\'./\'">Go to sign in</button></div>';return}
+async function start(s){if(!s){Connect.stop();M.innerHTML='<div class="box empty">Sign in to BAFC Connect first, then open Supplies again.<br><br><button class="go" onclick="location.href=\'./\'">Go to sign in</button></div>';return}
+  Connect.start(sb);
   try{lists=await rpc('supply_lists')}catch(e){M.innerHTML=`<div class="box empty">${esc(e.message)}<br><br><button onclick="location.reload()">Try again</button></div>`;return}
   if(!lists.length){M.innerHTML='<div class="box empty">You do not have access to a supply list. Ask Fred or Charles if you need it.</div>';return}
   $('#list').innerHTML=lists.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join('');$('#pick').classList.remove('hide');$('#nav').classList.remove('hide');

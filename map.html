@@ -13,10 +13,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* Pre-planning map (sql/39 pp_features). Members only. Data lives in the database, never in this public file. */
-:root{color-scheme:light dark;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--blue:#1c4f8c;--ok:#1f7a41}
+:root{color-scheme:light;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--blue:#1c4f8c;--ok:#1f7a41}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-serif;display:flex;flex-direction:column}
+.cx .top{display:none}.cx #ed{left:var(--cxn)}
 .top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1b2026;color:#fff;flex-wrap:wrap}
 .top img{width:34px;border-radius:7px}.top b{font:700 20px "Barlow Condensed",sans-serif;letter-spacing:.03em}.top a{color:#cfd6dd;font-size:14px;margin-left:auto}
 #call{padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);display:none}
@@ -94,6 +95,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="shell.js?v=20261215a"></script>
 <script>
 {
 const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
@@ -200,7 +202,7 @@ async function geocode(addr,town){
 async function showCall(inc){
   const {data:c}=await sb.rpc('call_page',{p_incident:inc});
   if(!c){$('#call').style.display='block';$('#call').innerHTML='<small>Call details are not available. Showing the area map.</small>';return}
-  $('#back').href='call.html#'+encodeURIComponent(inc);$('#back').textContent='Back to call';
+  $('#back').href='call.html#'+encodeURIComponent(inc);$('#back').textContent='Back to call';if(!$('#bkc'))$('.ctl').insertAdjacentHTML('afterbegin',`<a id="bkc" href="${$('#back').getAttribute('href')}" style="font-weight:600;color:var(--red);padding:8px 6px">‹ Back to call</a>`);
   const k=c.run_screen==='fire'?'fire':'ems';$('#call').className=k;$('#call').style.display='block';
   $('#call').innerHTML=`<div class="n">${esc(title(c.nature||c.code||'Call'))}</div><div class="a">${esc(c.address||'')}</div><small>${esc(c.place||'')}${c.place?' · ':''}${esc(c.town||'')}${c.cross_streets?' · X: '+esc(c.cross_streets):''}</small><div class="err" id="gerr"></div>`;
   // Calls are placed only by the county 911 address point (Fred 12/11): no guessing
@@ -352,11 +354,12 @@ $('#edSave').onclick=async()=>{if(!edPin){$('#edErr').textContent='Place the pin
   if(edF)Object.assign(F.find(x=>x.id===edF.id),row);else F.push({...row,id:r.data.id,source:'Field (Connect)',status_note:null,cross_street:null,mun:null});
   const id=r.data.id;edClose();draw();const f=F.find(x=>x.id===id);if(f)openAt(f)};
 async function start(session){
-  if(!session){$('#near').innerHTML='<div class="msg">Sign in to <a href="./">BAFC Connect</a> first, then open the map again.</div>';return}
+  if(!session){Connect.stop();$('#near').innerHTML='<div class="msg">Sign in to <a href="./">BAFC Connect</a> first, then open the map again.</div>';return}
   const [{data:id},{data:ad}]=await Promise.all([sb.rpc('my_member_id'),sb.rpc('is_admin')]);
   if(!id){$('#near').innerHTML='<div class="msg">The map is for BAFC members.</div>';return}
-  const [{data:me},{data:pe}]=await Promise.all([sb.from('members').select('is_officer').eq('id',id).maybeSingle(),sb.rpc('can_edit_preplan')]);
-  canAdd=!!pe;canEdit=!!(me&&me.is_officer)||!!ad||canAdd;if(canAdd)$('#bAdd').style.display='';
+  Connect.start(sb).then(()=>setTimeout(()=>map.invalidateSize(),60));addEventListener('resize',()=>setTimeout(()=>map.invalidateSize(),60));
+  const {data:pe}=await sb.rpc('can_edit_preplan');   // Manage on Map (sql/52)
+  canAdd=!!pe;canEdit=!!ad||canAdd;if(canAdd)$('#bAdd').style.display='';
   const cols='id,kind,type,label,mun,lat,lon,status,status_note,flow,details,notes,location,cross_street,source,verified_at,gps_accuracy_m';
   F=[];for(let i=0;;i+=1000){const {data,error}=await sb.from('pp_features').select(cols).eq('archived',false).order('id').range(i,i+999);
     if(error){$('#near').innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return}F.push(...data);if(data.length<1000)break}

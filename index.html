@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2026">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BAFC Duty">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--alt:light-dark(#f6f7f9,#1c2127);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--bar:#1b2026;--gold:#e8b33a}
+:root{color-scheme:light;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--alt:light-dark(#f6f7f9,#1c2127);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--bar:#1b2026;--gold:#e8b33a}
 *{box-sizing:border-box;min-width:0}
 .offline{background:#7a5a10;color:#fff3d1;border-radius:8px;padding:10px 14px;margin:0 0 14px;font-weight:600}.offline a{color:#fff}
 .noamb{background:#c62828;color:#fff;border-radius:8px;padding:12px 14px;margin:0 0 14px;font-weight:600;font-size:16px;animation:nab 1.6s infinite}.noamb.unk{background:#f2b51a;color:#1a1300;animation:none}.noamb button{margin-left:8px}.noamb .lnk{color:#fff;text-decoration:underline}
@@ -70,6 +70,13 @@ input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border:1
 .err{grid-column:1/-1;color:var(--red);font-size:14px;margin:0;min-height:1em}
 .ok{grid-column:1/-1;color:#2f8f4e;font-size:14px;margin:0}
 .foot{color:var(--mute);font-size:13px;margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;justify-content:space-between}
+/* signed in: the shared header and menu (shell.js) frame the page */
+.cx .wrap{max-width:1180px;padding:14px max(1.2vw,10px) 40px}.cx .brandhd{display:none}.cx .board{background:none;box-shadow:none;border-radius:0;overflow:visible}
+.tb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.tb .v{display:flex;background:light-dark(#dde1e6,#12161a);border-radius:8px;padding:3px}.tb button{font:600 15px Barlow,sans-serif;min-height:42px;border:0;border-radius:6px;padding:0 13px;background:none;white-space:nowrap;cursor:pointer;color:var(--mute)}.tb .v [aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0002}.tb .k{background:var(--bar);color:#fff}.tb .r{background:var(--red);color:#fff}.tb .sp{margin-left:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}.two>section,.card1,#f,#up,#msgs{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 3px #0002}#f,#up,#msgs{margin-bottom:12px}
+.cx #list .row{padding:8px 14px}.cx #msgs .subtabs{display:none}
+@media(min-width:1080px){.two.b{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+@media(max-width:639px){.tb .v{width:100%}.tb .v button{flex:1;padding:0 4px}.tb .staff{width:100%;text-align:center;border-radius:7px;white-space:normal}.tb .k,.tb .r{flex:1;margin:0;padding:0 6px}.cx #list .st{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:15px;margin-top:-8px}.cx #list .st small{margin:0}.cx #list .row{gap:8px 12px}}
 /* messages */
 #msgs{padding:0 0 12px}
 .subtabs{display:flex;gap:4px;padding:10px 12px 0;flex-wrap:wrap}
@@ -111,7 +118,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
 </head>
 <body>
 <div class="wrap">
-  <div class="brandhd"><img src="connect-banner.jpg" alt="Bryn Athyn Fire Company Connect: Coordinated Operations, Notifications, Navigation and Emergency Communications Tool" class="brandbanner" width="1200" height="400"><h1 class="srh">BAFC Connect</h1></div>
+  <div class="brandhd" id="brand"><img src="connect-banner.jpg" alt="Bryn Athyn Fire Company Connect: Coordinated Operations, Notifications, Navigation and Emergency Communications Tool" class="brandbanner" width="1200" height="400"><h1 class="srh">BAFC Connect</h1></div>
   <p class="sub" id="sub">Members only. Sign in with the email the company has on file.</p>
   <div class="offline hide" id="offline" role="status"></div>
   <div class="noamb hide" id="noambBar" role="alert"></div>
@@ -131,20 +138,12 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
 
   <!-- Board -->
   <div class="board hide" id="board">
-    <div class="bar"><b>ON DUTY</b><span class="staff" id="staff"></span><span class="clock" id="clock"></span></div>
-    <div class="tabs" role="group" aria-label="View">
-      <button type="button" data-v="now" aria-pressed="true">On duty now</button>
-      <button type="button" data-v="next">Next 24 hours</button>
-      <button type="button" data-v="up">Upcoming</button>
-      <button type="button" data-map onclick="location.href='map.html'">Map</button>
-      <button type="button" data-map onclick="location.href='display.html?view=me'">Station</button>
-      <button type="button" class="hide" id="supBtn" onclick="location.href='supplies.html'">Supplies</button>
-      <button type="button" data-v="msgs">Messages<span class="cnt hide" id="unread"></span></button>
-      <button type="button" class="act2 sp" id="addBtn">Add myself</button>
-      <button type="button" class="act" id="unBtn">Report unavailability</button>
+    <div class="tb" id="tb">
+      <div class="v" role="group" aria-label="View"><button type="button" data-v="now" aria-pressed="true">Now</button><button type="button" data-v="next" aria-pressed="false">Next 24 hours</button><button type="button" data-v="up" aria-pressed="false">Upcoming</button></div>
+      <span class="staff" id="staff"></span>
+      <button type="button" class="k sp" id="addBtn">Add myself</button>
+      <button type="button" class="r" id="unBtn">Report unavailability</button>
     </div>
-    <p class="note" id="srcNote" style="padding:8px 16px 0;margin:0">Shifts come from ESO Scheduling every 15 minutes. Unavailability and volunteer sign-ins appear as soon as they are submitted.</p>
-    <div class="key"><span class="b title">Title</span><span class="b ems">EMS</span><span class="b fire">Fire</span><span>Blue is EMS level, red is fire qualification. Solid blue marks a paramedic.</span></div>
     <form id="f" novalidate>
       <h3 id="fTitle"></h3>
       <label class="full">Member<select id="fMem"></select></label>
@@ -155,6 +154,8 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
       <div class="acts"><button type="button" id="cancel">Cancel</button><button type="submit" class="go" id="fGo">Submit</button></div>
     </form>
     <div id="list"><div class="msg">Loading…</div></div>
+    <p class="note" id="srcNote" style="padding:10px 4px 0;margin:0">Shifts come from ESO Scheduling every 15 minutes. Unavailability and volunteer sign-ins appear as soon as they are submitted.</p>
+    <div class="key" style="padding:8px 4px;border:0"><span class="b title">Title</span><span class="b ems">EMS</span><span class="b fire">Fire</span><span>Blue is EMS level, red is fire qualification. Solid blue marks a paramedic.</span></div>
     <div id="up" class="hide"></div>
     <div id="msgs" class="hide">
       <div class="subtabs" role="group" aria-label="Messages">
@@ -199,7 +200,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
               <tr data-t="messages"><td>Messages</td></tr>
               <tr data-t="reminders"><td>Event reminders<br><span class="note" style="padding:0">training, meetings, BOD, events (pick which below)</span></td></tr>
               <tr data-t="weather"><td>Weather warnings and watches</td></tr>
-              <tr data-t="station" class="hide" id="nStation"><td>Station alerts (officers)<br><span class="note" style="padding:0">no ambulance in service</span></td></tr>
+              <tr data-t="station" class="hide" id="nStation"><td>Station alerts<br><span class="note" style="padding:0">no ambulance in service</span></td></tr>
             </tbody></table>
           <p class="note" id="pDispNote" style="padding:4px 0 0"></p>
           <div class="checks" style="margin-top:10px"><label><input type="checkbox" id="pDigest"> Weekly digest email (Monday 0800: call counts and the week's events)</label></div>
@@ -230,6 +231,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="shell.js?v=20261215a"></script>
 <script>
 {
 const SUPABASE_URL='https://svdbmigojyttlqftuvxb.supabase.co';
@@ -247,7 +249,7 @@ const last=n=>String(n).trim().split(' ').filter(p=>!/^(jr\.?|sr\.?|ii|iii|md)$/
 
 let me=null,members=[],settings={},eso=[],unav=[],vols=[],overrides=[],lastPull=null,view='now',mode='un',loaded=false;
 const byId=id=>members.find(m=>m.id===id);
-const officer=()=>!!me?.is_officer;
+let lead=false;const officer=()=>lead;   // can change anyone's entries: Manage on On duty (sql/52), never rank
 
 // ---------- sign in ----------
 let pendingEmail='';
@@ -272,28 +274,27 @@ $('#lVerify').addEventListener('click',async()=>{
 });
 
 async function start(session){
-  if(!session){$('#sub').classList.remove('hide');$('#login').classList.remove('hide');$('#board').classList.add('hide');$('#who').textContent='';return}
+  if(!session){Connect.stop();$('#sub').classList.remove('hide');$('#login').classList.remove('hide');$('#board').classList.add('hide');$('#who').textContent='';return}
   const email=(session.user.email||'').toLowerCase();
   const [{data,error},{data:myId}]=await Promise.all([sb.from('members').select(MEMBER_COLS).eq('active',true),sb.rpc('my_member_id')]);
   members=(data||[]).filter(m=>(!m.is_screen&&m.member_type!=='Agency')||m.id===myId);   // station TV accounts never listed as people
   me=members.find(m=>m.id===myId)||null;
   $('#login').classList.add('hide');
-  if(error||!me){
+  if(error||!me){Connect.stop();
     $('#board').classList.add('hide');
     $('#sub').classList.remove('hide');
     $('#sub').textContent=email+' is not on the BAFC member list. Contact the Deputy Chief of EMS to be added.';
     $('#who').innerHTML='<button class="lnk" id="out">Sign out</button>';$('#out').onclick=()=>sb.auth.signOut();
     return;
   }
+  const cx=await Connect.start(sb);lead=cx?Connect.level('home')>=2:!!me.is_officer;canSilence=lead;
   $('#board').classList.remove('hide');
   $('#sub').textContent='';$('#sub').classList.add('hide');
-  $('#who').innerHTML=`Signed in as ${esc(me.name)}${me.is_officer?' (officer)':''} · <button class="lnk" id="out">Sign out</button>`;
-  sb.rpc('my_roles').then(({data})=>{canSilence=(data||[]).includes('admin')||me.is_officer;checkNoAmb();if((data||[]).length||me.is_officer){const o=$('#out');if(o&&!$('#admLink'))o.insertAdjacentHTML('beforebegin','<a id="admLink" href="admin.html" style="color:inherit">Admin</a> · ')}});
+  $('#who').innerHTML=`Signed in as ${esc(me.name)} · <button class="lnk" id="out">Sign out</button>`;
   $('#out').onclick=()=>sb.auth.signOut();
-  sb.rpc('supply_lists').then(({data})=>$('#supBtn').classList.toggle('hide',!(data||[]).length));   // only people given a supply list (sql/51)
   const {data:acc}=await sb.rpc('my_access');access=acc||{};applyAccess();
   await load();subscribe();if(access.messaging_on!==false)loadInbox();renewPush();
-  if(location.hash==='#messages')setView('msgs');
+  route();
 }
 let started=false;
 sb.auth.onAuthStateChange((ev,session)=>{
@@ -305,8 +306,7 @@ sb.auth.onAuthStateChange((ev,session)=>{
 let access={};
 function applyAccess(){
   const od=!!access.onduty_only,msg=access.messaging_on!==false;
-  document.querySelectorAll('.tabs [data-v="next"],.tabs [data-v="up"],.tabs [data-map]').forEach(b=>b.classList.toggle('hide',od));
-  document.querySelector('.tabs [data-v="msgs"]').classList.toggle('hide',od);
+  document.querySelectorAll('.tb [data-v="next"],.tb [data-v="up"]').forEach(b=>b.classList.toggle('hide',od));
   ['addBtn','unBtn'].forEach(id=>$('#'+id).classList.toggle('hide',od||access.member_type==='Agency'));
   document.querySelectorAll('.subtabs [data-m="inbox"],.subtabs [data-m="new"],.subtabs [data-m="sent"]').forEach(b=>b.classList.toggle('hide',!msg));
   if(!msg)mTab='prefs';
@@ -332,10 +332,10 @@ async function load(){
 }
 // Officers: notice when a station display has not checked in for 5+ minutes
 async function checkScreens(){
-  if(!me?.is_officer)return;
+  if(!officer())return;
   const {data,error}=await sb.rpc('offline_screens');if(error)return;
   const el=$('#offline');el.classList.toggle('hide',!data?.length);
-  if(data?.length)el.innerHTML='⚠ Station display offline: '+data.map(x=>esc(x.name)+(x.last_seen?' (last seen '+esc(new Date(x.last_seen).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}))+')':'')).join(', ')+'. <a href="admin.html">Screens</a>';
+  if(data?.length)el.innerHTML='⚠ Station display offline: '+data.map(x=>esc(x.name)+(x.last_seen?' (last seen '+esc(new Date(x.last_seen).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}))+')':'')).join(', ')+''+(Connect.level('station')>1?'. <a href="admin.html#screens">Screens</a>':'.');
 }
 setInterval(()=>{if(me)checkScreens()},2*60*1000);
 // No ambulance in service (Fred 2026-12-10): red bar for everyone; officers and admins can silence the station alarm 30 min
@@ -416,17 +416,17 @@ function render(){
   const st=$('#staff');
   st.className='staff '+(onNow.length<minS?'bad':meds<minM?'warn':'ok');
   st.textContent=`${onNow.length} on duty · ${meds} medic${meds===1?'':'s'}`+(onNow.length<minS?` · below minimum of ${minS}`:meds<minM?` · under ${minM} medics`:'');
-  $('#clock').textContent=t.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 
   let html='';
   const win=(+settings.unavailable_window_hours||48)*H;
   const ul=U.filter(u=>u.end>t&&u.start<new Date(+t+win)).sort((a,b)=>a.start-b.start);
-  if(ul.length) html+=`<h2 class="un">Unavailable <span>· now and within the next ${win/H} hours</span></h2>`+ul.map(u=>{
+  if(ul.length) html+=`<section><h2 class="un">Unavailable <span>· now and within the next ${win/H} hours</span></h2>`+ul.map(u=>{
     const mine=u.src==='member'&&(officer()||u.member_id===me.id||u.created_by===me.id);
     return row({name:u.name,cls:'un',badges:badges(u.name)+(u.src==='eso'?'<span class="b src">ESO</span>':''),
       status:u.start>t?'Unavailable (upcoming)':'Unavailable',until:(u.start>t?'From '+fmt(u.start)+' ':'')+'Until '+fmt(u.end),
       btn:mine?btns([['editun',u.id,'Edit times'],['un',u.id,'Clear']]):(u.src==='eso'&&officer()?'<small>Change in ESO</small>':'')});
-  }).join('');
+  }).join('')+'</section>';
+  const two=ul.length>0;html+='<section>';
 
   const byLast=(x,y)=>isMedic(y.name)-isMedic(x.name)||last(x.name).localeCompare(last(y.name));
   let cmd=sh.filter(s=>/supervisor/i.test(s.grp)&&CMD().includes(s.name));
@@ -447,9 +447,9 @@ function render(){
   html+=body||`<div class="empty">${view==='now'?'No one is on duty.':'No shifts start in the next 24 hours.'}</div>`;
   const hid=ad.filter(v=>!vl.includes(v)&&(officer()||v.member_id===me.id||v.created_by===me.id));
   if(hid.length) html+='<h2>Duplicate sign-ins</h2>'+hid.map(v=>`<div class="note">${esc(v.name)} also has a volunteer sign-in (${esc(fmt(v.start))} to ${esc(fmt(v.end))}) that is hidden because they are already listed above. ${btn('vol',v.id,'Remove it')}</div>`).join('');
-  if(officer()&&overrides.length) html+='<h2>Officer adjustments</h2>'+overrides.map(o=>{const s=shifts.find(x=>x.source_key===o.source_key);
-    return s?`<div class="note">${esc(s.name)} removed from ${esc(s.grp)} by ${esc(byId(o.removed_by)?.name||'an officer')}. ${btn('restore',o.id,'Restore')}</div>`:''}).join('');
-  $('#list').innerHTML=html;
+  if(officer()&&overrides.length) html+='<h2>Roster adjustments</h2>'+overrides.map(o=>{const s=shifts.find(x=>x.source_key===o.source_key);
+    return s?`<div class="note">${esc(s.name)} removed from ${esc(s.grp)} by ${esc(byId(o.removed_by)?.name||'a roster manager')}. ${btn('restore',o.id,'Restore')}</div>`:''}).join('');
+  $('#list').innerHTML=`<div class="two${two?' b':''}">${html}</section></div>`;
   $('#sync').textContent=lastPull?'Last ESO update '+fmt(lastPull):'Waiting for the first ESO update';
 }
 const btn=(k,id,label,extra='')=>`<button type="button" class="lnk" data-k="${k}" data-id="${esc(id)}"${extra}>${label}</button>`;
@@ -543,7 +543,11 @@ $('#f').addEventListener('submit',async e=>{
   if(r?.error){$('#fErr').textContent='That did not save: '+r.error.message;return}
   $('#f').classList.remove('open');load();
 });
-function setView(v){view=v;document.querySelectorAll('.tabs [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+// the menu sets the address; the address sets the screen
+const MT={'#messages':'inbox','#new-message':'new','#sent':'sent','#my-alerts':'prefs'};
+function route(){if(!me)return;const t=MT[location.hash];if(t){if(!access.onduty_only){mTab=access.messaging_on===false?'prefs':t;setView('msgs')}}else if(view==='msgs')setView('now')}
+addEventListener('hashchange',route);
+function setView(v){view=v;$('#tb').classList.toggle('hide',v==='msgs');document.querySelectorAll('.tb [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
   const m=v==='msgs',u=v==='up',o=m||u;$('#msgs').classList.toggle('hide',!m);$('#up').classList.toggle('hide',!u);$('#list').classList.toggle('hide',o);$('.key').classList.toggle('hide',o);$('#srcNote').classList.toggle('hide',o);
   const noAdd=!!access.onduty_only||access.member_type==='Agency';$('#addBtn').classList.toggle('hide',o||noAdd);$('#unBtn').classList.toggle('hide',o||noAdd);
   if(m){$('#f').classList.remove('open');openMsgs()}else if(u){$('#f').classList.remove('open');loadUpcoming()}else render()}
@@ -569,7 +573,7 @@ async function loadUpcoming(){
   el.innerHTML=html+'<p class="note">From the company Google calendars, next 45 days. Reminders follow your settings under Messages, My alerts.</p>';
   el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{upFilter=b.dataset.t;loadUpcoming()});
 }
-document.querySelectorAll('.tabs [data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
+document.querySelectorAll('.tb [data-v]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
 
 // ---------- messages ----------
 let inboxErr='',inbox=[],sent=[],groups=[],picked=new Set(),gMem={},excluded=new Set(),indiv=new Set(),mTab='inbox',inboxT=null,groupsLoaded=false;
@@ -582,7 +586,7 @@ async function loadInbox(){
   inboxErr=error?error.message:'';if(error){console.warn('inbox',error);if(view==='msgs'&&mTab==='inbox')renderInbox();return}  // keep what was shown; say why
   inbox=(data||[]).map(r=>r.messages).filter(Boolean);
   const seen=+(localStorage.getItem(seenKey())||0),n=inbox.filter(m=>+D(m.created_at)>seen).length;
-  $('#unread').textContent=n;$('#unread').classList.toggle('hide',!n||view==='msgs');
+  Connect.unread(view==='msgs'&&mTab==='inbox'?0:n);
   if(view==='msgs'&&mTab==='inbox')renderInbox();
 }
 function renderInbox(){
@@ -592,7 +596,7 @@ function renderInbox(){
   if(inbox.length)$('#mInbox').insertAdjacentHTML('afterbegin',`<div class="mdelall"><button type="button" id="mDelAll">Delete all</button></div>`);
   if(inboxErr)$('#mInbox').insertAdjacentHTML('afterbegin',`<div class="empty" style="color:#c62828">Messages could not load: ${esc(inboxErr)}. Pull down to refresh; if it keeps happening, tell Fred.</div>`);
   if(inbox[0])localStorage.setItem(seenKey(),String(+D(inbox[0].created_at)));
-  $('#unread').classList.add('hide');
+  Connect.unread(0);
 }
 async function loadSent(){
   const {data,error}=await sb.from('messages').select('id,subject,body,urgent,created_at,audience_label,recipients,channels').eq('sender_id',me.id).order('created_at',{ascending:false}).limit(30);
@@ -776,7 +780,7 @@ $('#pQclear').addEventListener('click',()=>{$('#pQs').value='';$('#pQe').value='
 $('#pushTest').addEventListener('click',async()=>{
   const {data,error}=await sb.rpc('send_message',{p_subject:'Test alert',p_body:'This is a test push alert from BAFC Connect.',p_channels:['push'],p_urgent:false,p_groups:[],p_members:[me.id],p_extra_label:[me.id],p_override_quiet:true});
   if(error){$('#pushState').textContent=error.message;return}await sb.functions.invoke('send-messages',{body:{}});$('#pushState').textContent='Test sent. It should arrive in a few seconds.'});
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='open-messages')setView('msgs')});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='open-messages')Connect.go('./#messages')});
 }
 </script>
 </body>
