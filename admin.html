@@ -1070,16 +1070,17 @@ async function rpRun(){const R=rpRange();if(!R)return;const g=$('#rpGroup').valu
   const wavg=(k,w)=>{let n=0,d=0;S.forEach(x=>{if(x[k]!=null&&x[w]){n+=x[k]*x[w];d+=x[w]}});return d?n/d:null};
   const ems=sum('ems'),fire=sum('fire'),tx=sum('transports'),B=o.data.both_committed||{},MA=o.data.mutual_aid||{};
   const T=(t.data&&t.data.rows)||[];const tv=(k)=>{const r=T.find(x=>x.kind===k&&x.grp==='all');return r?r.avg_s:null};
+  const rE=o.data.resp?o.data.resp.EMS:wavg('ems_resp_s','ems'),rF=o.data.resp?o.data.resp.FIRE:wavg('fire_resp_s','fire');
   const tile=(v,l,c='')=>`<div class="tile ${c}"><b>${v}</b><span>${esc(l)}</span></div>`;
-  $('#rpTiles').innerHTML=[tile(ems,'EMS calls','ems'),tile(fire,'Fire calls','fire'),tile(tx,'Transports','ems'),tile(pct(tx,ems),'Transport rate','ems'),
-    tile(mss(wavg('ems_resp_s','ems')),'EMS response (avg, dispatch to on scene)','ems'),tile(mss(wavg('fire_resp_s','fire')),'Fire response (avg)','fire'),
+  $('#rpTiles').innerHTML=[tile(ems,'EMS calls','ems'),tile(fire,'Fire calls','fire'),tile(tx,'Transports','ems'),tile(pct(tx,B.amb_dispatches||ems),'Transports per EMS dispatch','ems'),
+    tile(mss(rE),'EMS response (avg, dispatch to on scene)','ems'),tile(mss(rF),'Fire response (avg)','fire'),
     tile(mss(tv('ems')),'EMS turnout (avg)','ems'),tile(mss(tv('fire')),'Fire turnout (avg)','fire'),
     tile(sum('ems_lmba'),'EMS in Lower Moreland & Bryn Athyn','ems'),tile(sum('disregarded'),'Disregarded'),
-    tile(B.times??'–','2nd ambulance needed'),tile(MA.calls??'–','Mutual aid received (CAD, toned calls only)'),tile(o.data.mutual_aid_given?.calls??'–','Mutual aid given')].join('');
+    tile(B.times??'–','2nd ambulance needed'),tile(MA.calls??'–','Unavailable (first due)'),tile(o.data.mutual_aid_given?.calls??'–','Mutual aid given')].join('');
   $('#rpSeriesHead').innerHTML='<tr><th>'+esc(g)+'</th><th class="n">EMS</th><th class="n">Fire</th><th class="n">Transports</th><th class="n">EMS resp</th><th class="n">Fire resp</th><th class="n">EMS turnout</th><th class="n">Fire turnout</th><th class="n hm">Disregarded</th></tr>';
   const mx=Math.max(1,...S.map(x=>x.ems));const lab=b=>g==='month'?new Date(b+'T12:00').toLocaleDateString(undefined,{month:'short',year:'numeric'}):g==='week'?'Week of '+b:new Date(b+'T12:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
   $('#rpSeries').innerHTML=S.map(x=>`<tr><td>${esc(lab(x.bucket))}</td><td class="n"><span class="bar" style="width:${Math.round(60*x.ems/mx)}px"></span>${x.ems}</td><td class="n">${x.fire}</td><td class="n">${x.transports}</td><td class="n">${mss(x.ems_resp_s)}</td><td class="n">${mss(x.fire_resp_s)}</td><td class="n">${mss(x.ems_turnout_s)}</td><td class="n">${mss(x.fire_turnout_s)}</td><td class="n hm">${x.disregarded}</td></tr>`).join('')
-    +`<tr><td><b>Total</b></td><td class="n"><b>${ems}</b></td><td class="n"><b>${fire}</b></td><td class="n"><b>${tx}</b></td><td class="n">${mss(wavg('ems_resp_s','ems'))}</td><td class="n">${mss(wavg('fire_resp_s','fire'))}</td><td class="n">${mss(tv('ems'))}</td><td class="n">${mss(tv('fire'))}</td><td class="n hm">${sum('disregarded')}</td></tr>`;
+    +`<tr><td><b>Total</b></td><td class="n"><b>${ems}</b></td><td class="n"><b>${fire}</b></td><td class="n"><b>${tx}</b></td><td class="n">${mss(rE)}</td><td class="n">${mss(rF)}</td><td class="n">${mss(tv('ems'))}</td><td class="n">${mss(tv('fire'))}</td><td class="n hm">${sum('disregarded')}</td></tr>`;
   RP.scsv=['BAFC '+g+' '+R.label+'.csv',[[g,'EMS','Fire','Transports','EMS response (s)','Fire response (s)','EMS turnout (s)','Fire turnout (s)','Disregarded'],...S.map(x=>[x.bucket,x.ems,x.fire,x.transports,x.ems_resp_s,x.fire_resp_s,x.ems_turnout_s,x.fire_turnout_s,x.disregarded])]]}
 const TN=c=>(RP.ops&&RP.ops.mun_names&&RP.ops.mun_names[c])||c;
 function rpTable(head,rows,num){return '<table class="rpt"><thead><tr>'+head.map((h,i)=>`<th class="${num&&num.includes(i)?'n':''}">${esc(h)}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${num&&num.includes(i)?'n':''}">${esc(v)}</td>`).join('')+'</tr>').join('')+'</tbody></table>'}
