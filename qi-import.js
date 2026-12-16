@@ -175,6 +175,17 @@ function build(opRows, clRows, o) {
     return Array.from(triggers);
   }
 
+  // ── Patient contact (Fred, 12/16/26: no patient contact = do not review) ──
+  // Contact = at-patient time, a transport or refusal, arrival at a destination, or patient care charted. Comments alone do not count.
+  function given(v) { v = (v || '').trim(); return !!v && !/^N[\\/]A$/i.test(v); }
+  function hadContact(op, ci) {
+    if (given(op['Time in At Patient']) || given(op['Time in At Destination'])) return true;
+    if (!ci) return false;
+    if (/^transport|refused/i.test(ci.disposition || '')) return true;
+    if (ci.impressions.some(function(v){ return given(v) && !/no complaints/i.test(v); })) return true;
+    return ci.treatments.some(function(v){ return given(v) && !/^general comments$/i.test(v.trim()); });
+  }
+  var noContact = 0;
   // ── Build allCases — chunk in batches of 100 ──────────────────────────────
   logLine('Building case list from ' + Object.keys(opIndex).length + ' incidents...');
   const ALL_IDS = Object.keys(opIndex);
@@ -189,7 +200,8 @@ function build(opRows, clRows, o) {
       const crew = crewIndex[id] || [];
       const los  = (op['Level of Service'] || op['Level of Service.1'] || '').trim();
       const triggers = detectTriggers(id, op, ci);
-      const is_mandatory = triggers.some(function(t){ return MANDATORY_TRIGGERS.has(t); });
+      const contact = hadContact(op, ci); if (!contact) noContact++;
+      const is_mandatory = contact && triggers.some(function(t){ return MANDATORY_TRIGGERS.has(t); });
       const tDispatch = parseTs(op['Time in Dispatched']);
       const dateStr = tDispatch ? (tDispatch.getMonth()+1).toString().padStart(2,'0') + '/' + tDispatch.getDate().toString().padStart(2,'0') + '/' + tDispatch.getFullYear() : '';
       // Scene time for display — same calculation as trigger detection
@@ -213,7 +225,7 @@ function build(opRows, clRows, o) {
         impression2: ci ? (ci.impressions[1]||'') : '',
         disposition: ci ? (ci.disposition||'') : '',
         treatments: ci ? ci.treatments.filter(function(v,i,a){ return a.indexOf(v)===i; }) : [],
-        triggers: triggers, is_mandatory: is_mandatory, is_flagged: is_mandatory,
+        triggers: triggers, is_mandatory: is_mandatory, is_flagged: is_mandatory, contact: contact,
         shift: (op['Shift']||'').trim(),
         ls_transport: ci ? (ci.ls_transport||'') : '',
         ls_response:  ci ? (ci.ls_response||'') : '',
@@ -237,8 +249,8 @@ function build(opRows, clRows, o) {
   if (had) logLine(had + ' incidents were already counted' + (late.length ? '; ' + late.length + ' of them now need review' : ''));
   // ── Pick the cases ────────────────────────────────────────────────────────
   const mandatory = fresh.filter(function(c){ return c.is_mandatory; });
-  const als_pool  = fresh.filter(function(c){ return !c.is_mandatory && /advanced life support/i.test(c.los); });
-  const bls_pool  = fresh.filter(function(c){ return !c.is_mandatory && /basic life support/i.test(c.los); });
+  const als_pool  = fresh.filter(function(c){ return !c.is_mandatory && c.contact && /advanced life support/i.test(c.los); });
+  const bls_pool  = fresh.filter(function(c){ return !c.is_mandatory && c.contact && /basic life support/i.test(c.los); });
   const rate = Math.max(20, parseInt(o.rate) || 20) / 100;   // policy minimum 20%
   function shuffle(arr) { for(var si=arr.length-1;si>0;si--){ var sj=Math.floor(random()*(si+1)); var tmp=arr[si]; arr[si]=arr[sj]; arr[sj]=tmp; } return arr; }
   function need(pool, poolBefore, pickedBefore) {
@@ -249,6 +261,7 @@ function build(opRows, clRows, o) {
   const rand_bls = shuffle(bls_pool.slice()).slice(0, need(bls_pool, prev.rand_bls_pool||0, prev.rand_bls||0));
   rand_als.forEach(function(c){ c.triggers.push('Random Sample ALS'); c.is_flagged = true; });
   rand_bls.forEach(function(c){ c.triggers.push('Random Sample BLS'); c.is_flagged = true; });
+  logLine(noContact + ' calls had no patient contact and are not reviewed');
   const queue = mandatory.concat(late, rand_als, rand_bls);
   logLine('Queue: ' + (mandatory.length + late.length) + ' mandatory + ' + rand_als.length + ' ALS random + ' + rand_bls.length + ' BLS random = ' + queue.length + ' total');
   // ── Which group reviews it (people are chosen in the database) ────────────
@@ -258,7 +271,7 @@ function build(opRows, clRows, o) {
     const only = c.triggers.length === 1 && (c.triggers[0] === 'Response Time >15 min' || c.triggers[0] === 'On-Scene Time >30 min');
     c.auto_escalated = only || c.triggers.some(function(t){ return AUTO_ESC_TRIGGERS.has(t); });
     c.pool = c.auto_escalated ? 'coord' : /advanced life support/i.test(c.los) || c.triggers.some(function(t){ return ALS_TRIGGERS_IMPLIED.has(t); }) ? 'als' : 'bls';
-    delete c.assigned_to; delete c.delays; delete c.impression2;
+    delete c.assigned_to; delete c.delays; delete c.impression2; delete c.contact;
   });
   // ── Totals for the new calls ──────────────────────────────────────────────
   const trig_counts = {}; queue.forEach(function(c){ c.triggers.forEach(function(t){ trig_counts[t]=(trig_counts[t]||0)+1; }); });
@@ -276,7 +289,7 @@ function build(opRows, clRows, o) {
     ls_transport: fresh.filter(function(c){ return c.triggers.includes('L&S Transport'); }).length, trigger_counts: trig_counts, prov_stats: provMap };
   const picked = {}; queue.forEach(function(c){ picked[c.id] = 1; });
   dates.sort();
-  return { cases: queue, seen: fresh.filter(function(c){ return !picked[c.id]; }).map(function(c){ return c.id; }), stats: stats, log: log, dates: dates.length ? [dates[0], dates[dates.length-1]] : null, incidents: ALL_IDS };
+  return { cases: queue, seen: fresh.filter(function(c){ return !picked[c.id]; }).map(function(c){ return c.id; }), stats: stats, log: log, dates: dates.length ? [dates[0], dates[dates.length-1]] : null, incidents: ALL_IDS, no_contact: noContact };
 }
 const api = { parseCSV: parseCSV, build: build };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.QIImport = api;
