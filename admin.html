@@ -562,14 +562,18 @@ function renderMatrix(){const C=MX.modules.filter(m=>['person','supplies'].inclu
     if(m.set_by==='supplies')return`<td class="note">${v?LV[v]:'Off'}<br><a href="#supplies" style="color:inherit">Set by list</a></td>`;
     return`<td><select data-am="${esc(m.key)}" data-p="${p.id}" aria-label="${esc(m.name)} for ${esc(p.name)}">${LV.map((t,i)=>i>m.levels||(m.key==='home'&&!i)?'':`<option value="${i}"${i===v?' selected':''}>${t}</option>`).join('')}</select></td>`}).join('')}
     <td>${p.admin?'<span class="note">Everything</span>':`<input type="checkbox" data-ar="call_viewer" data-p="${p.id}"${p.calls?' checked':''} aria-label="Call details for ${esc(p.name)}">`}</td><td><input type="checkbox" data-ar="admin" data-p="${p.id}"${p.admin?' checked':''} aria-label="Admin for ${esc(p.name)}"></td></tr>`).join('')||`<tr><td colspan="${C.length+3}" class="note">No one matches.</td></tr>`;
-  const X={home:'Manage: change anyone’s entries, adjust the roster, silence the no-ambulance alarm, see station screen warnings.',msgs:'Manage: groups, and no hourly message limit. Off also stops messages reaching them.',map:'Manage: add and change pins and pre-plans.',station:'Manage: announcements, calendar reminders and the TVs.',supplies:'Set per list under Supplies.',stats:'Manage: also Reports.'};
+  const X={home:'Manage: change anyone’s entries, adjust the roster, silence the no-ambulance alarm, see station screen warnings.',msgs:'Manage: groups, and no hourly message limit. Off also stops messages reaching them.',map:'Manage: add and change pins and pre-plans.',station:'Manage: announcements, calendar reminders and the TVs.',supplies:'Set per list under Supplies.',stats:'Manage: also Reports.',qi:'Use: reviewer, own cases only. Manage: coordinator, sees everything.'};
   $('#aHelp').innerHTML=C.filter(m=>X[m.key]).map(m=>`<span><b>${esc(m.name)}</b>: ${X[m.key]}</span>`).join('')+'<span><b>Call details</b>: call pages and call details while dispatch alerts are limited.</span><span><b>Admin</b>: everything, for everyone.</span>'}
 $('#aFind').oninput=renderMatrix;$('#aShow').onchange=renderMatrix;
 $('#aBody').addEventListener('click',e=>{const c=e.target.closest('[data-ar=admin]');if(c&&!c.dataset.sure){e.preventDefault();c.dataset.sure=1;flash($('#aErr'),`Click again to ${c.checked?'make '+MX.people.find(p=>p.id===c.dataset.p).name+' an admin with full access':'remove admin from '+MX.people.find(p=>p.id===c.dataset.p).name}.`);setTimeout(()=>delete c.dataset.sure,5000)}});
 $('#aBody').addEventListener('change',async e=>{const c=e.target,p=MX.people.find(x=>x.id===c.dataset.p);if(!p)return;c.disabled=true;
   const {error}=c.dataset.am?await sb.rpc('module_access_set',{p_member:p.id,p_module:c.dataset.am,p_level:+c.value}):await sb.rpc('admin_set_role',{p_member:p.id,p_role:c.dataset.ar,p_on:c.checked});
   await loadMatrix();loaded.activity=0;if(c.dataset.ar)loadPeople();if(c.dataset.am==='msgs')loadAccessFlags();
-  if(error)return flash($('#aErr'),error.message);flash($('#aErr'),'Saved for '+p.name+'.',true);if(p.id===me.id)Connect.refresh()});
+  if(error)return flash($('#aErr'),error.message);flash($('#aErr'),'Saved for '+p.name+'.',true);if(p.id===me.id)Connect.refresh();
+  if(c.dataset.am==='qi'&&+c.value===0){const {data:n}=await sb.rpc('qi_open_count',{p_member:p.id});if(!n)return;
+    if(!confirm(p.name+' still has '+n+' open QI case'+(n===1?'':'s')+'. Split '+(n===1?'it':'them')+' at random among the other reviewers now?'))return flash($('#aErr'),p.name+' is off. Their '+n+' open QI cases are waiting on the QI Reviewers page.');
+    const r=await sb.rpc('qi_assign',{p_from:p.id});if(r.error)return flash($('#aErr'),r.error.message);loaded.activity=0;
+    flash($('#aErr'),r.data.moved+' QI cases moved: '+Object.entries(r.data.to).map(([a,b])=>a+' '+b).join(', ')+'.'+(r.data.left?' '+r.data.left+' could not be moved; see the QI Reviewers page.':''),true)}});
 
 // ---------- modules (the menu) ----------
 loaders.modules=async()=>{const {data,error}=await sb.rpc('module_access_list');if(error)return flash($('#moErr'),error.message);MX=data;renderMo()};
