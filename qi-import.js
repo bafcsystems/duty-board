@@ -1,5 +1,5 @@
 /* QI import rules (2026-12-16, Fred). Reads the two ESO reports and works out which calls need review and why.
-   Same rules as the first QI page. Runs in the browser (qi.html) and in Node, so a scheduled upload uses the same code.
+   Same rules as the first QI page, plus ESO's own wording for intubation, MCI, STEMI alert and consult not made (12/16). Runs in the browser (qi.html) and in Node, so a scheduled upload uses the same code.
    QIImport.build(opRows, clRows, {known, sealed, rate, prev, random}) -> {cases, seen, stats, log, dates}
      known  {incident: true if already in the queue, false if counted but not picked}
      prev   totals already saved for the period, so the 20 percent sample is measured over the whole period, not each upload */
@@ -26,7 +26,8 @@ function parseCSV(text) {
     const vals = parseLine(lines[i]);
     if (vals.every(v => !v)) continue;
     const obj = {};
-    headers.forEach((h,idx) => { obj[h] = vals[idx] || ''; });
+    headers.forEach((h,idx) => { const v = vals[idx] || ''; obj[h] = /^n[\\\/]a$/i.test(v) ? '' : v; });   // ESO shows empty fields as N\\A
+    if (obj['Incident Number']) obj['Incident Number'] = obj['Incident Number'].replace(/[^A-Za-z0-9._\-]+/g, '-').slice(0, 40);   // standbys are entered as words, dates and slashes
     rows.push(obj);
   }
   return rows;
@@ -47,7 +48,7 @@ function build(opRows, clRows, o) {
     if (r['Response Mode Lights & Sirens Use'] && r['Response Mode Lights & Sirens Use'].trim())   ci.ls_response  = r['Response Mode Lights & Sirens Use'].trim();
     if (r['Transport Disposition'] && r['Transport Disposition'].trim() && !ci.disposition)        ci.disposition  = r['Transport Disposition'].trim();
     if (r['Injury Exposure or Death'] && r['Injury Exposure or Death'].trim() && !ci.injury)       ci.injury       = r['Injury Exposure or Death'].trim();
-    if (r['Mass Casualty'] === 'True' || r['Mass Casualty'] === true) ci.mass_casualty = true;
+    if (/^true$/i.test(r['Mass Casualty'])) ci.mass_casualty = true;
     if (r['Destination Location Type'] && r['Destination Location Type'].trim() && !ci.dest_type) ci.dest_type = r['Destination Location Type'].trim();
   });
 
@@ -83,7 +84,7 @@ function build(opRows, clRows, o) {
       if (disp && !ciOp.disposition) ciOp.disposition = disp;
       if (imp1 && !ciOp.impressions.includes(imp1)) ciOp.impressions.push(imp1);
       if (imp2 && !ciOp.impressions.includes(imp2)) ciOp.impressions.push(imp2);
-      if (mc === 'True' || mc === true) ciOp.mass_casualty = true;
+      if (/^true$/i.test(mc)) ciOp.mass_casualty = true;
       if (destT2 && !ciOp.dest_type) ciOp.dest_type = destT2;
     });
   }
@@ -128,11 +129,13 @@ function build(opRows, clRows, o) {
     });
 
     treatments.forEach(function(tx) {
-      if (/endotracheal|ett|supraglottic|sga|king lt|lma|surgical airway/i.test(tx)) triggers.add('Advanced Airway');
+      if (/endotracheal|(oro|naso)?tracheal intubation|eti verification|laryngoscopy|\bett\b|supraglottic|sga|king lt|lma|surgical airway/i.test(tx)) triggers.add('Advanced Airway');
       if (/ketamine/i.test(tx))              triggers.add('Ketamine Administration');
       if (/cardioversion|defibrillat|tcp|transcutaneous pacing/i.test(tx)) triggers.add('Electrical Therapy');
       if (/ceftriaxone|azithromycin|vancomycin|antibiotic/i.test(tx))      triggers.add('Antibiotic Administration');
-      if (/consult.*order denied|order denied/i.test(tx)) triggers.add('Medical Command Contact \u2014 Order Denied or Not Completed');
+      if (/stemi alert/i.test(tx)) triggers.add('STEMI Alert');
+      if (/stroke alert/i.test(tx)) triggers.add('Stroke Alert');
+      if (/consult.*order denied|order denied|consult.*not made/i.test(tx)) triggers.add('Medical Command Contact \u2014 Order Denied or Not Completed');
       if (/restraint/i.test(tx))             triggers.add('Physical Restraint');
     });
 
