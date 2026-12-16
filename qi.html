@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="shell.js?v=20261215a"></script>
-<script src="qi-import.js?v=20261216c"></script>
+<script src="qi-import.js?v=20261216d"></script>
 <style>
 :root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2330;--border:#30363d;--border2:#e6e9ec;--text:#e6edf3;--muted:#8b949e;--accent:#f0883e;--accent2:#388bfd;--green:#3fb950;--red:#f85149;--yellow:#d29922;--purple:#bc8cff;--teal:#39d353;--mono:"Barlow",monospace;--sans:"IBM Plex Sans",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -634,7 +634,7 @@ async function impPreview(){const b=$id('impGo'),o=$id('impOut');b.disabled=true
     const cov=Math.round(new Set(IMP.cl.map(x=>x['Incident Number'])).size/Math.max(1,ids.length)*100),c=(l,v,t)=>`<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-value">${v}</div><div class="stat-sub">${t||''}</div></div>`;
     o.innerHTML=`<div class="sec-label">Preview</div>${cov<50?`<div class="qinote"><div><b>Check the clinical report.</b> It covers only ${cov}% of the incidents, so lights and sirens counts will be low. Set it to include all incidents in ESO.</div></div>`:''}
       <div class="stat-grid">${c('New incidents',r.stats.total,(ids.length-r.stats.total)+' already counted')}${c('To review',r.cases.length)}${c('Required reviews',r.stats.mandatory,'Policy 6.1')}${c('Random sample',r.stats.rand_als+r.stats.rand_bls,'ALS '+r.stats.rand_als+' of '+r.stats.rand_als_pool+', BLS '+r.stats.rand_bls+' of '+r.stats.rand_bls_pool)}</div>
-      <p class="hint">${r.no_contact} call${r.no_contact===1?'':'s'} in these files had no patient contact and ${r.no_contact===1?'is':'are'} not reviewed.</p>
+      <p class="hint">${r.no_contact} call${r.no_contact===1?'':'s'} in these files had no patient contact and no required reason, so ${r.no_contact===1?'it is':'they are'} not reviewed.</p>
       <p style="margin:14px 0"><b>Goes to:</b> ${Object.entries(out.load).map(([n,v])=>esc(n)+' '+v).join(', ')||'no one'}${out.unassigned?`, <b style="color:var(--red)">${out.unassigned} with no reviewer</b>`:''}</p>
       ${r.cases.length?`<div class="table-wrap" style="max-height:340px;overflow:auto"><table><thead><tr><th>Incident</th><th>Date</th><th>Level</th><th>Why it is reviewed</th><th>Reviewer</th></tr></thead><tbody>${r.cases.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.date)}</td><td>${losTag(x.los)}</td><td>${x.triggers.map(tTag).join('')}</td><td>${esc(by[x.id]||'')}</td></tr>`).join('')}</tbody></table></div>`:''}
       <p style="margin-top:14px">${r.stats.total||r.cases.length?`<button class="btn" id="impOk">Add ${r.cases.length} case${r.cases.length===1?'':'s'}</button> `:'<b>Nothing new in these files.</b> '}<button class="btn btn-ghost" id="impNo">Cancel</button></p>`}

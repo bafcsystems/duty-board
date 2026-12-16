@@ -175,7 +175,7 @@ function build(opRows, clRows, o) {
     return Array.from(triggers);
   }
 
-  // ── Patient contact (Fred, 12/16/26: no patient contact = do not review) ──
+  // ── Patient contact (Fred, 12/16/26: a mandatory reason is always reviewed; otherwise no patient contact = do not review) ──
   // Contact = at-patient time, a transport or refusal, arrival at a destination, or patient care charted. Comments alone do not count.
   function given(v) { v = (v || '').trim(); return !!v && !/^N[\\/]A$/i.test(v); }
   function hadContact(op, ci) {
@@ -200,8 +200,9 @@ function build(opRows, clRows, o) {
       const crew = crewIndex[id] || [];
       const los  = (op['Level of Service'] || op['Level of Service.1'] || '').trim();
       const triggers = detectTriggers(id, op, ci);
-      const contact = hadContact(op, ci); if (!contact) noContact++;
-      const is_mandatory = contact && triggers.some(function(t){ return MANDATORY_TRIGGERS.has(t); });
+      const contact = hadContact(op, ci);
+      const is_mandatory = triggers.some(function(t){ return MANDATORY_TRIGGERS.has(t); });
+      if (!contact && !is_mandatory) noContact++;
       const tDispatch = parseTs(op['Time in Dispatched']);
       const dateStr = tDispatch ? (tDispatch.getMonth()+1).toString().padStart(2,'0') + '/' + tDispatch.getDate().toString().padStart(2,'0') + '/' + tDispatch.getFullYear() : '';
       // Scene time for display — same calculation as trigger detection
@@ -261,7 +262,7 @@ function build(opRows, clRows, o) {
   const rand_bls = shuffle(bls_pool.slice()).slice(0, need(bls_pool, prev.rand_bls_pool||0, prev.rand_bls||0));
   rand_als.forEach(function(c){ c.triggers.push('Random Sample ALS'); c.is_flagged = true; });
   rand_bls.forEach(function(c){ c.triggers.push('Random Sample BLS'); c.is_flagged = true; });
-  logLine(noContact + ' calls had no patient contact and are not reviewed');
+  logLine(noContact + ' calls had no patient contact and no mandatory reason, so they are not reviewed');
   const queue = mandatory.concat(late, rand_als, rand_bls);
   logLine('Queue: ' + (mandatory.length + late.length) + ' mandatory + ' + rand_als.length + ' ALS random + ' + rand_bls.length + ' BLS random = ' + queue.length + ' total');
   // ── Which group reviews it (people are chosen in the database) ────────────
