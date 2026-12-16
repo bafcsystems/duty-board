@@ -57,6 +57,7 @@ button:disabled{opacity:.5;cursor:default}
 .panel{border:2px solid var(--line);border-radius:10px;padding:4px 16px 16px;margin:12px 0;background:var(--alt)}
 .panel input,.panel select,.panel textarea{background:var(--card)}
 .facts{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin-top:8px}.facts b{color:var(--ink)}
+.cnout{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;align-items:start}.cnout:not(:empty){margin-top:14px}.cnout h3,#brNeeds h3{margin:0 0 6px}.brn{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.brn>div{flex:1 1 320px;font-size:14px}.brn input{flex:1 1 260px;width:auto}
 .stf{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.stf label{display:flex;flex-direction:column;gap:4px;font-size:14px}.stf input,.stf select{width:auto}
 .sttiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 18px}.sttile{background:var(--card);border-radius:10px;box-shadow:0 1px 2px #0002;padding:12px 14px;border-top:4px solid var(--blue)}.sttile.f{border-top-color:#c2410c}.sttile b{display:block;font:700 30px "Barlow Condensed",sans-serif}.sttile span{font-size:13px;color:var(--mute)}.sttile .l{font-weight:700;color:var(--mute);font-size:13px}
 .stcols{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.stmain{flex:999 1 560px;min-width:0}.stside{flex:1 1 340px;min-width:0}
@@ -232,12 +233,22 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
           <button type="button" class="go" id="sfGo">Show</button>
           <button type="button" id="sfCsv">Download (Excel)</button>
         </div>
-        <div class="stf" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-          <label>Board report (Ken's format), January through<select id="brMonth"></select></label>
-          <button type="button" class="go" id="brGo">Download Board report</button>
-          <span class="note" id="brNote"></span>
-        </div>
         <p class="err" id="sfErr"></p>
+      </div></div>
+      <div class="card"><h2>Board report <small>Fire and EMS, with Ken's monthly table</small></h2><div class="in">
+        <div class="stf">
+          <label>Month<select id="brMonth"></select></label>
+          <button type="button" class="go" id="brGen">Generate Board report</button>
+          <button type="button" id="brGo">Excel (monthly table)</button>
+          <span class="note" id="brNote" role="status"></span>
+        </div>
+        <p class="note">The report opens in a new tab, where you can print it or save it as a PDF. The same report for the month before is emailed to Fred on the 2nd.</p>
+        <div id="brNeeds"></div>
+      </div></div>
+      <div class="card"><h2>Call natures <small>Every type of call, with its count and percent</small></h2><div class="in">
+        <p class="note" style="margin-top:0">Uses the From and To dates at the top of this page, for all towns. These are the county dispatch types, not what crews found.</p>
+        <div class="stf"><button type="button" class="go" id="cnGo">Show call natures</button><button type="button" id="cnPrint">Print or save as PDF</button><button type="button" id="cnXls">Download (Excel)</button><span class="note" id="cnNote" role="status"></span></div>
+        <div id="cnOut" class="cnout"></div>
       </div></div>
       <div class="sttiles" id="stTiles"></div>
       <div class="stcols">
@@ -351,7 +362,7 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
           <label>Group by<select id="rpGroup"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
           <div class="acts" style="align-items:end"><button class="go" id="rpRun">Run</button></div>
         </div>
-        <p class="note">From the CAD Clear Reports, one count per incident number. The monthly Board report comes from the county monthly file and is emailed on the 2nd.</p>
+        <p class="note">From the CAD Clear Reports, one count per incident number. The monthly Board report is on the Statistics dashboard and is emailed on the 2nd.</p>
       </div></div>
       <div class="card"><h2>Summary <small id="rpRange"></small></h2><div class="in"><div class="tiles" id="rpTiles"><p class="note">Pick a period and press Run.</p></div></div></div>
       <div class="card"><h2>By <span id="rpGroupName">day</span> <small><button class="sm" id="rpSeriesCsv">Download CSV</button></small></h2><div class="in scroll"><table class="rpt"><thead id="rpSeriesHead"></thead><tbody id="rpSeries"></tbody></table></div></div>
@@ -792,7 +803,7 @@ let preplans=[],ppEdit=null;
 const mmss=s=>s==null?'—':Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 const nf=n=>(n??0).toLocaleString();
 let stLast=null,stDrillRows=[];
-function stRange(k){const t=new Date(),y=t.getFullYear(),m=t.getMonth(),d=x=>x.toISOString().slice(0,10),f=(a,b)=>[d(a),d(b)];
+function stRange(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),t=new Date(Date.UTC(y,m,n.getDate())),d=x=>x.toISOString().slice(0,10),f=(a,b)=>[d(a),d(b)];
   if(k==='ytd')return f(new Date(Date.UTC(y,0,1)),t);if(k==='m0')return f(new Date(Date.UTC(y,m,1)),t);
   if(k==='m1')return f(new Date(Date.UTC(y,m-1,1)),new Date(Date.UTC(y,m,0)));if(k==='q0')return f(new Date(Date.UTC(y,Math.floor(m/3)*3,1)),t);
   if(k==='y1')return f(new Date(Date.UTC(y-1,0,1)),new Date(Date.UTC(y-1,11,31)));return null}
@@ -832,6 +843,36 @@ function csvDl(name,rows){if(!rows.length)return;const k=Object.keys(rows[0]),q=
   const b=new Blob(['﻿'+[k.join(','),...rows.map(r=>k.map(x=>q(r[x])).join(','))].join('\r\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
 // Board report in Ken's format (same rows as bod-report/Code.gs), built from the statistics engine (sql/47)
 const BR_MONTHS=['January','February','March','April','May','June','July','August','Sept.','October','November','December'];
+// Combined fire and EMS Board report (data: board_report_data, sql/53; layout: board-report.js, shared with the monthly email)
+const BR_JS='board-report.js?v=20261215a';
+const brMon=()=>$('#brMonth').value.split('-').map(Number);
+function openDoc(w,html){w.document.open();w.document.write(html);w.document.close()}
+async function brData(){const [y,m]=brMon();await loadScript(BR_JS);const {data,error}=await sb.rpc('board_report_data',{p_year:y,p_month:m});if(error)throw error;return data}
+async function brGenerate(){const w=window.open('','_blank');if(!w){$('#brNote').textContent='Your browser blocked the new tab. Allow pop-ups for this site, then try again.';return}
+  w.document.write('<p style="font:16px Arial;padding:30px">Building the Board report…</p>');$('#brNote').textContent='Building…';
+  try{const d=await brData();openDoc(w,BoardReport.html(d,true));const n=BoardReport.needs(d);$('#brNote').textContent='Opened in a new tab.'+(n?' '+n+(n===1?' call still needs a note.':' calls still need a note.'):'');brNeeds(d)}
+  catch(e){w.close();$('#brNote').textContent='Could not build it: '+(e.message||e)}}
+function brNeeds(d){const L=[...d.missed_ems.map(r=>({...r,side:'ems'})),...d.missed_fire.map(r=>({...r,side:'fire'}))].filter(r=>r.needs_note||r.note),el=$('#brNeeds');
+  if(!L.length){el.innerHTML='<p class="note">No calls need a note this month.</p>';return}
+  const open=L.filter(r=>!r.note).length;
+  el.innerHTML=`<h3>${open?open+(open===1?' call needs':' calls need')+' a note':'Notes for this month'}</h3><p class="note" style="margin-top:0">CAD does not explain these. Type the reason (staffing, out of service, training) and it goes on the report and the email. No patient information.</p>`
+   +L.map(r=>`<div class="brn"><div><b>${esc(r.when)}</b> · ${r.side==='ems'?'EMS':'Fire'} · ${esc(r.call)}, ${esc(r.where)}<br><span class="note">${esc(r.us||r.text)}</span></div>${can.reports?`<input maxlength="300" aria-label="Note for ${esc(r.when)}" value="${esc(r.note||'')}" placeholder="Reason"><button type="button" class="sm" data-bn="${esc(r.incident)}" data-side="${r.side}">Save</button>`:`<div>${esc(r.note||'Needs a note')}</div>`}</div>`).join('');
+  $$('[data-bn]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.rpc('stats_note_set',{p_incident:b.dataset.bn,p_side:b.dataset.side,p_note:b.previousElementSibling.value});b.disabled=false;b.textContent=error?'Try again':'Saved';if(error)$('#brNote').textContent=error.message})}
+async function brCheck(){const k=$('#brMonth').value;$('#brNeeds').innerHTML='<p class="note">Checking for calls that need a note…</p>';try{const d=await brData();if(k===$('#brMonth').value)brNeeds(d)}catch(e){$('#brNeeds').innerHTML=`<p class="err">${esc(e.message||e)}</p>`}}
+// Call natures: every type, any dates
+let cnLast=null;
+async function cnData(){const a=$('#sfFrom').value,b=$('#sfTo').value;if(!a||!b)throw new Error('Pick both dates.');const {data,error}=await sb.rpc('stats_natures',{p_from:a,p_to:b});if(error)throw error;return cnLast={...data,from:a,to:b}}
+const cnPct=(n,t)=>t?(100*n/t<.1?'<0.1':(100*n/t).toFixed(1))+'%':'';
+async function cnShow(){$('#cnNote').textContent='Loading…';try{const d=await cnData();$('#cnNote').textContent='';
+  const t=(h,R,n)=>`<div><h3>${h}: ${nf(n)}</h3><table><thead><tr><th>Nature</th><th class="n">Calls</th><th class="n">Percent</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${nf(r[1])}</td><td class="n">${esc(cnPct(r[1],n))}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#cnOut').innerHTML=t('EMS calls',d.ems,d.ems_total)+t('Fire dispatches',d.fire,d.fire_total)}catch(e){$('#cnNote').textContent=e.message||e}}
+async function cnPrint(){const w=window.open('','_blank');if(!w){$('#cnNote').textContent='Your browser blocked the new tab. Allow pop-ups for this site, then try again.';return}
+  try{await loadScript(BR_JS);const d=await cnData();openDoc(w,BoardReport.naturesHtml(d,d.from,d.to,true))}catch(e){w.close();$('#cnNote').textContent=e.message||e}}
+async function cnXls(){$('#cnNote').textContent='Building…';try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');const d=await cnData(),wb=new ExcelJS.Workbook();
+  [['EMS calls',d.ems,d.ems_total],['Fire dispatches',d.fire,d.fire_total]].forEach(([n,R,t])=>{const sh=wb.addWorksheet(n);sh.addRow(['BAFC Connect · Bryn Athyn Fire Company · '+n+', '+d.from+' to '+d.to]).font={name:'Arial',size:12,bold:true};
+    sh.addRow(['Nature','Calls','Percent']).font={name:'Arial',size:10,bold:true};R.forEach((r,i)=>{const x=sh.addRow([r[0],r[1],{formula:`B${i+3}/B$${R.length+3}`,result:t?r[1]/t:0}]);x.font={name:'Arial',size:10};x.getCell(3).numFmt='0.0%'});
+    sh.addRow(['Total',{formula:`SUM(B3:B${R.length+2})`,result:t}]).font={name:'Arial',size:10,bold:true};sh.getColumn(1).width=58;sh.getColumn(2).width=10;sh.getColumn(3).width=10});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`BAFC Call Natures ${d.from} to ${d.to}.xlsx`;a.click();$('#cnNote').textContent='Downloaded.'}catch(e){$('#cnNote').textContent=e.message||e}}
 function loadScript(src){return new Promise((ok,no)=>{if([...document.scripts].some(x=>x.src===src))return ok();const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('Could not load '+src));document.head.appendChild(t)})}
 async function boardReport(){const [y,m]=$('#brMonth').value.split('-').map(Number);$('#brNote').textContent='Building…';
   try{await loadScript('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
@@ -895,7 +936,7 @@ async function boardReport(){const [y,m]=$('#brMonth').value.split('-').map(Numb
   const d=wb.addWorksheet('Definitions');d.getColumn(1).width=120;
   ['How each line is counted (BAFC Statistics Metric Dictionary, 12/14/26 draft)',
    'Source: county Daily and Monthly Detailed Incident Reports (CAD). County values win over CAD email values. No patient information is read or kept.',
-   'EMS call: any event with an E number, counted once even when listed under more than one station. A 319 on an F number only is fire support. Fire dispatches: STA19B fire events.',
+   'EMS call: any event with an E number, counted once even when listed under more than one station. A 319 on an F number only is fire support. Fire dispatches: every call toned to Station 19B; a call toned to both fire and EMS counts once on each side.',
    'EMS dispatches: EMS calls plus one for each additional 319 ambulance that went en route to the same call.',
    'Disregarded: "disregard tones" or "tones and print" in CAD, before or after any 319 ambulance went en route. Cancelled before responding: dispatched, none went en route, not disregarded. No 319 assigned: station toned, another agency covered (counts as mutual aid received).',
    'Transports: one per 319 ambulance with a hospital code or an at-hospital time. Only ambulances transport.',
@@ -915,7 +956,7 @@ loaders.stats=()=>{const r=stRange('ytd');$('#sfFrom').value=r[0];$('#sfTo').val
   $('#stDrillCsv').onclick=()=>csvDl('BAFC '+$('#stDrillT').textContent.split(' · ').slice(0,2).join(' ')+'.csv',stDrillRows);
   $('#sfCsv').onclick=()=>{if(stLast)csvDl('BAFC statistics '+$('#sfFrom').value+' to '+$('#sfTo').value+'.csv',(stLast.months||[]).map(m=>({month:m.month,...m})))};
   const bm=$('#brMonth'),t=new Date();for(let k=1;k<=18;k++){const d=new Date(t.getFullYear(),t.getMonth()-k,1);bm.insertAdjacentHTML('beforeend',`<option value="${d.getFullYear()}-${d.getMonth()+1}">${d.toLocaleString([],{month:'long',year:'numeric'})}</option>`)}
-  $('#brGo').onclick=boardReport;
+  $('#brGo').onclick=boardReport;$('#brGen').onclick=brGenerate;$('#brMonth').onchange=brCheck;$('#cnGo').onclick=cnShow;$('#cnPrint').onclick=cnPrint;$('#cnXls').onclick=cnXls;brCheck();
   loadStats()};
 
 loaders.preplans=()=>{$('#ppMun').innerHTML='<option value="">Any</option>'+Object.entries(TOWNS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');loadPreplans();loadHF();sb.from('members').select('id,name').then(({data})=>allMembersCache=data||[])};
