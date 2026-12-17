@@ -888,7 +888,7 @@ async function boardReport(){const [y,m]=$('#brMonth').value.split('-').map(Numb
   const line=(vals,label,pctOf)=>{rows.push({vals,label,pctOf});return rows.length};const blank=()=>rows.push(null);const head=t=>rows.push({head:t});
   const g=(o,k)=>(o||{})[k]||0;
   const rFire=line(v(z=>z.fire.total),'Total Fire Dispatches');line(v(z=>g(z.fire,'LM')),'Lower Moreland Fire Dispatches',rFire);line(v(z=>g(z.fire,'BA')),'Bryn Athyn Fire Dispatches',rFire);
-  line(v(z=>g(z.fire,'MONT')),'Other MONTCO Fire Dispatches',rFire);line(v(z=>g(z.fire,'BUCKS')),'BUCKS County Fire Dispatches',rFire);line(v(z=>g(z.fire,'anc')),'ANC / Church Locations (Inc. in above BA numbers)');blank();
+  line(v(z=>g(z.fire,'MONT')),'Other MONTCO Fire Dispatches',rFire);line(v(z=>g(z.fire,'BUCKS')),'BUCKS County Fire Dispatches',rFire);line(v(z=>g(z.fire,'anc')),'ANC / Church Locations (Inc. in above BA numbers)');line(v(z=>g(z.fire,'assist')),'EMS Assist Self Dispatched (Inc. in total)',rFire);blank();
   const rEms=line(v(z=>z.ems_calls),'EMS Calls (each event with an E number once)');
   const rDisp=line(v(z=>z.dispatches),'EMS Dispatches (a 2nd 319 ambulance on the same call counts again)');
   const rDB=line(v(z=>z.disregarded),'   minus disregarded (tones and print)',rDisp);const rCB=line(v(z=>z.cancelled_before),'   minus cancelled before a 319 ambulance responded',rDisp);
