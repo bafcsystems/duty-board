@@ -95,9 +95,9 @@ var BoardReport = (function () {
     };
     var chart = function (t, k, col) {
       var a = bm[k + (Y - 1)], b = bm[k + Y], sq = function (x, y) { return '<span style="background:' + x + ';font-size:8px">&nbsp;&nbsp;&nbsp;</span> ' + y + '&nbsp;&nbsp;&nbsp;'; };
-      return box(t, '<div style="color:#555;font-size:10px;margin:-3px 0 4px">' + sq(col[1], Y - 1) + sq(col[0], Y) + '</div>' + vbars([a, b], [col[1], col[0]], 88, MON, a.map(function (x, i) { return grow(x, b[i]); })));
+      return box(t, '<div style="color:#555;font-size:10px;margin:-3px 0 4px">' + sq(col[1], Y - 1) + sq(col[0], Y) + '</div>' + vbars([a, b], [col[1], col[0]], 62, MON, a.map(function (x, i) { return grow(x, b[i]); })));
     };
-    var b = '<h2 style="margin-top:0">Overall</h2>' + table('r', H, W, [row('EMS calls', c('ems')), row('EMS transports', c('tx')), row('EMS unavailable calls', c('un')), row('Fire dispatches', c('fire')), row('Fire responses, 19-1 apparatus', c('fresp'))]);
+    var b = '<h2 style="margin-top:0">Overall</h2>' + table('r', H, W, [row('EMS calls', c('ems')), row('EMS transports', c('tx')), row('EMS unavailable calls', c('un')), row('Fire dispatches', c('fire')), row('Fire responses, 19-1 apparatus', c('fresp')), row('EMS Assist Self Dispatched', c('assist'))]);
     b += two(chart('EMS calls by month', 'ems', [EMS, EMSL]), chart('Fire dispatches by month', 'fire', [FIRE, FIREL]));
     b += '<h2>EMS calls by town</h2>' + table('r', H, W, ['Lower Moreland', 'Bryn Athyn', 'Abington', 'Upper Moreland', 'Other Montgomery County', 'Bucks County'].map(function (t) { return row(t, c('town:' + t)); }));
     b += '<h2>Largest natures</h2>' + table('r', H, W, big('ems', 3).concat(big('fire', 2)));
@@ -117,12 +117,15 @@ var BoardReport = (function () {
         return tr([s[0], t.scenes, s[1], s[2].length + (s[2].length ? ': ' + esc(s[2].join('; ')) : '')]); }));
       return b + '<div class="f">Yellow means CAD cannot explain it, so a person adds the reason (staffing, out of service, training) in Connect. Scenes toned to both are matched by the same address within 30 minutes. House numbers are left off.</div>';
     }
+    var AS = d.ems_assists || [];
     var F = d.missed_fire, pick = function (k) { return F.filter(function (r) { return k.indexOf(r.kind) >= 0; }); }, L = { recalled: 'Recalled before responding', fire_police: 'Fire police only', no_response: 'Did not respond', not_dispatched: 'No apparatus dispatched' };
     var tb = function (R, h) { return table('', ['Date and time', 'Call', 'Result', h], [13, 27, 17, 43], R.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(r.where), L[r.kind], esc(r.text) + (r.note ? '<br><b>Note:</b> ' + esc(r.note) : r.needs_note ? '<br><b>Needs a note.</b>' : '')], r.needs_note); })); };
     var rc = pick(['recalled']), fp = pick(['fire_police']), ot = pick(['no_response', 'not_dispatched']);
     b = '<h2 style="margin-top:0">Fire: ' + plural(rc.length, 'call') + ' recalled before responding</h2><div class="x">Our apparatus was toned but not en route when units were recalled or held. Wording in quotation marks is from CAD.</div>' + (rc.length ? tb(rc, 'CAD note') : '<div class="x">None this month.</div>');
     if (ot.length) b += '<h2>Fire: ' + plural(ot.length, 'other call') + ' with no 19-1 apparatus responding</h2><div class="x">CAD has no recall message for these.</div>' + tb(ot, 'What CAD shows');
     b += '<h2>Fire: ' + plural(fp.length, 'call') + ' with fire police only</h2><div class="x">Counted in the ' + num((d.counts.fire || [0, 0])[1]) + ' fire dispatches. No 19-1 apparatus was dispatched.</div>' + (fp.length ? tb(fp, 'Note') : '<div class="x">None this month.</div>');
+    b += '<h2>EMS Assist Self Dispatched: ' + (AS.length ? plural(AS.length, 'call') : 'none this month') + '</h2><div class="x">' + (AS.length ? 'We did respond to these. ' : '') + ' A 19-1 apparatus put itself on an EMS call. Counted in fire dispatches and fire responses.</div>' +
+      (AS.length ? table('', ['Date and time', 'Call', 'What CAD shows'], [17, 33, 50], AS.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(r.where), esc(r.text)]); })) : '');
     return b + '<div class="f">Yellow means CAD gives no reason, so a person adds one in Connect. House numbers, names and phone numbers are left off.</div>';
   }
   function kenRows(M) {   // same lines as the Excel version (admin.html boardReport)
@@ -133,6 +136,7 @@ var BoardReport = (function () {
     var F = L('Total fire dispatches', function (z) { return z.fire.total; });
     [['LM', 'Lower Moreland'], ['BA', 'Bryn Athyn'], ['MONT', 'Other Montgomery County'], ['BUCKS', 'Bucks County']].forEach(function (t) { L(t[1], function (z) { return g(z.fire, t[0]); }, F); });
     L('ANC / church locations (included in Bryn Athyn)', function (z) { return g(z.fire, 'anc'); }, F);
+    L('EMS Assist Self Dispatched (included in total)', function (z) { return g(z.fire, 'assist'); }, F);
     H('EMS');
     L('EMS calls (each event once)', function (z) { return z.ems_calls; });
     var D = L('EMS dispatches (2nd 319 ambulance on a call counts again)', function (z) { return z.dispatches; });
@@ -190,7 +194,7 @@ var BoardReport = (function () {
         section('Bryn Athyn Fire Company: ' + M + ' ' + Y, 'Fire and EMS Board report, with ' + span + ' totals', summary(d, M, Y)) +
         (d.has_prev ? section('Year over year: ' + (Y - 1) + ' and ' + Y, M + ' against ' + M + ', and ' + span + ' (YTD) against the same months of ' + (Y - 1), yearOver(d, M, Y)) : '') +
         section('Calls we did not respond to: ' + M + ' ' + Y, 'EMS: where our crews were and what they were doing, from the county unit times', missed(d, 'ems')) +
-        section('Calls we did not respond to: ' + M + ' ' + Y, 'Fire, from the county unit times and CAD recall notes', missed(d, 'fire')) +
+        section('Fire calls we did not respond to, and EMS assists: ' + M + ' ' + Y, 'From the county unit times and CAD recall notes', missed(d, 'fire')) +
         section('Monthly statistics: ' + Y, 'Dispatches and transports, ' + span + ' ' + Y, ken(d, Y, 1)) +
         section('Monthly statistics: ' + Y, 'Hospitals, availability, mutual aid and facilities, ' + span + ' ' + Y, ken(d, Y, 2), true), print);
     },

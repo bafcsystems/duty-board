@@ -825,10 +825,11 @@ function renderStats(d){const t=d.totals||{},tg=d.targets||{};
    +stTile('EMS turnout, average',mmss(t.ems_turnout_avg),'Target '+mmss(+tg.ems)+' · met on '+(t.ems_turnout_met??0)+'% of calls')
    +stTile('EMS response, average',mmss(t.ems_response_avg),'Dispatch to on scene')
    +stTile('Fire dispatches',nf(t.fire_dispatches),nf(t.fire_responses)+' with a 19-1 apparatus responding',1,'fire_dispatches')
+   +stTile('EMS Assist Self Dispatched',nf(t.ems_assists),'19-1 apparatus put itself on an EMS call · counted in fire dispatches',1,'ems_assists')
    +stTile('Fire turnout, 19-1',mmss(t.fire_turnout_avg),'Target '+mmss(+tg.fire)+' · tone to scene '+mmss(t.fire_scene_avg),1);
   const ms=d.months||[],mx=Math.max(1,...ms.map(m=>m.ems_dispatches));const mn=x=>new Date(x+'T12:00').toLocaleString([],{month:'short',year:ms.length>12?'2-digit':undefined});
   $('#stBars').innerHTML=ms.map(m=>`<div class="m"><div class="p"><i title="EMS ${m.ems_dispatches}" style="height:${Math.round(m.ems_dispatches/mx*150)}px"></i><i class="f" title="Fire ${m.fire_dispatches}" style="height:${Math.round(m.fire_dispatches/mx*150)}px"></i></div>${esc(mn(m.month))}</div>`).join('')||'<p class="note">No calls in this range.</p>';
-  const cols=[['ems_dispatches','EMS dispatches'],['transports','Transports'],['unavailable','Unavailable'],['second_amb','2nd ambulance'],['fire_dispatches','Fire dispatches'],['fire_responses','Fire responses']];
+  const cols=[['ems_dispatches','EMS dispatches'],['transports','Transports'],['unavailable','Unavailable'],['second_amb','2nd ambulance'],['fire_dispatches','Fire dispatches'],['fire_responses','Fire responses'],['ems_assists','EMS assists, self dispatched']];
   const sum=k=>ms.reduce((a,m)=>a+(m[k]||0),0);
   $('#stMonths').innerHTML=`<thead><tr><th>Month</th>${cols.map(c=>`<th class="n">${c[1]}</th>`).join('')}</tr></thead><tbody>`+ms.map(m=>`<tr><th>${esc(mn(m.month))}</th>${cols.map(c=>`<td class="n"><a class="dr" data-m="${c[0]}" data-mo="${m.month}">${nf(m[c[0]])}</a></td>`).join('')}</tr>`).join('')+`</tbody><tfoot><tr><th>Total</th>${cols.map(c=>`<td class="n"><b>${nf(sum(c[0]))}</b></td>`).join('')}</tr></tfoot>`;
   $('#stTowns').innerHTML='<thead><tr><th>Town</th><th class="n">Calls</th><th class="n">Avg response</th></tr></thead><tbody>'+(d.towns||[]).map(x=>`<tr><td>${esc(x.town)}</td><td class="n">${nf(x.calls)}</td><td class="n">${mmss(x.avg)}</td></tr>`).join('')+'</tbody>';
@@ -836,7 +837,7 @@ function renderStats(d){const t=d.totals||{},tg=d.targets||{};
   $('#stJoint').innerHTML=`<thead><tr><th>Measure</th><th class="n">19-1 BAFC</th><th class="n">19 HVFC</th></tr></thead><tbody><tr><td>First apparatus on scene</td><td class="n">${nf(j.first_bafc)}</td><td class="n">${nf(j.first_hvfc)}</td></tr><tr><td>Turnout, average</td><td class="n">${mmss(j.bafc_turnout)}</td><td class="n">${mmss(j.hvfc_turnout)}</td></tr><tr><td>Tone to on scene</td><td class="n">${mmss(j.bafc_scene)}</td><td class="n">${mmss(j.hvfc_scene)}</td></tr></tbody>`;
   const p=d.platoons||{};$('#stPl').innerHTML=['A','B','C','D'].map(k=>`<div><span class="note">${k}</span><b>${nf(p[k])}</b></div>`).join('');
   $$('#tab-stats a.dr, section[data-tab=stats] a.dr').forEach(a=>a.onclick=()=>stDrill(a.dataset.m,a.dataset.mo||null))}
-const ST_NAMES={ems_dispatches:'EMS dispatches',transports:'Transports',unavailable:'Unavailable calls',second_amb:'2nd ambulance dispatches',fire_dispatches:'Fire dispatches',fire_responses:'Fire responses'};
+const ST_NAMES={ems_dispatches:'EMS dispatches',transports:'Transports',unavailable:'Unavailable calls',second_amb:'2nd ambulance dispatches',fire_dispatches:'Fire dispatches',fire_responses:'Fire responses',ems_assists:'EMS Assist Self Dispatched'};
 async function stDrill(metric,month){const a={...stArgs(),p_metric:metric,p_month:month};
   $('#stDrill').classList.remove('hide');$('#stDrillT').textContent=(ST_NAMES[metric]||metric)+(month?' · '+new Date(month+'T12:00').toLocaleString([],{month:'long',year:'numeric'}):'')+' · loading…';
   const {data,error}=await sb.rpc('stats_calls',a);if(error){$('#stDrillT').textContent=error.message;return}stDrillRows=data||[];
@@ -848,7 +849,7 @@ function csvDl(name,rows){if(!rows.length)return;const k=Object.keys(rows[0]),q=
 // Board report in Ken's format (same rows as bod-report/Code.gs), built from the statistics engine (sql/47)
 const BR_MONTHS=['January','February','March','April','May','June','July','August','Sept.','October','November','December'];
 // Combined fire and EMS Board report (data: board_report_data, sql/53; layout: board-report.js, shared with the monthly email)
-const BR_JS='board-report.js?v=20261215a';
+const BR_JS='board-report.js?v=20261217a';
 const brMon=()=>$('#brMonth').value.split('-').map(Number);
 function openDoc(w,html){w.document.open();w.document.write(html);w.document.close()}
 async function brData(){const [y,m]=brMon();await loadScript(BR_JS);const {data,error}=await sb.rpc('board_report_data',{p_year:y,p_month:m});if(error)throw error;return data}
