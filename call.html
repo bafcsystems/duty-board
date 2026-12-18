@@ -105,7 +105,7 @@ async function show(){
 }
 async function list(){
   const {data}=await sb.rpc('recent_alert_calls');
-  $('#out').innerHTML=`<div class="card" style="border-radius:10px"><div class="list">${(data||[]).map(c=>`<a href="#${esc(c.incident)}"><b>${c.run_screen==='fire'?'FIRE':'EMS'} · ${esc(title(c.nature||''))}</b><small>${esc(c.address||'')} · ${esc(c.town||'')} · ${esc(hm(c.dispatched))}${c.closed_at?' · cleared':''}</small></a>`).join('')||'<div class="msg">No calls in the last 12 hours.</div>'}</div></div>`;
+  $('#out').innerHTML=`<h2 style="font:700 1.1rem Barlow,sans-serif;margin:4px 2px 8px">Recent calls · last 24 hours</h2><div class="card" style="border-radius:10px"><div class="list">${(data||[]).map(c=>`<a href="#${esc(c.incident)}"><b>${c.run_screen==='fire'?'FIRE':'EMS'} · ${esc(title(c.nature||''))}</b><small>${esc(c.address||'')} · ${esc(c.town||'')} · ${esc((new Date(c.dispatched).toDateString()===new Date().toDateString()?'':'Yesterday ')+hm(c.dispatched))}${c.closed_at?' · cleared':''}</small></a>`).join('')||'<div class="msg">No calls in the last 24 hours.</div>'}</div></div>`;
 }
 window.addEventListener('hashchange',()=>me&&show());
 setInterval(()=>{if(me&&!document.hidden)show()},15000);
