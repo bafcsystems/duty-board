@@ -195,7 +195,7 @@ body.day{--bg:#e9edf2;--panel:#ffffff;--panel2:#ffffff;--line:#cfd6de;--ink:#0f1
 body.day #side{background:#ffffff}
 body.day .av,body.day .b,body.day .chip{background:#e3e8ee;color:#26303a}
 body.day .b.title{background:#1b2026;color:#fff}
-body.day .b.ems{background:#d6e6fb;color:#134a8c}body.day .b.ems.medic{background:#1f5fae;color:#fff}
+body.day .b.ems{background:#d6e6fb;color:#134a8c}body.day .b.ems.emt{background:#E6F1FB;color:#0C447C;box-shadow:inset 0 0 0 .15vh #85B7EB}body.day .b.ems.aemt{background:#378ADD;color:#fff}body.day .b.ems.medic{background:#0C447C;color:#fff}
 body.day .b.fire{background:#fbdcdc;color:#9c1717}
 body.day .chip.ours{background:#f2b51a;color:#1a1300}
 body.day .unit .nt,body.day .ann .dt2{color:#33404d}
@@ -220,7 +220,7 @@ body.day .card{box-shadow:0 1px 3px #0001}
 .sub2{font-size:1.6vh;color:var(--mute);margin-top:.2vh}
 .bd{display:flex;flex-wrap:wrap;gap:.4vw;margin-top:.5vh}
 .b{font:600 1.5vh Barlow;padding:.15vh .6vw;border-radius:1vh;background:#262c33;color:var(--mute)}
-.b.title{background:#2b323b;color:#fff}.b.ems{background:#1b2a3d;color:#a9c9f2}.b.ems.medic{background:var(--blue);color:#fff}.b.fire{background:#3d1e1e;color:#f4a9a9}
+.b.title{background:#2b323b;color:#fff}.b.ems{background:#1b2a3d;color:#a9c9f2}.b.ems.emt{background:#13233a;color:#a9c9f2;box-shadow:inset 0 0 0 .15vh #3d6ea8}.b.ems.aemt{background:#1f5fae;color:#fff}.b.ems.medic{background:#4a8fe0;color:#04182e}.b.fire{background:#3d1e1e;color:#f4a9a9}
 .empty{color:var(--mute);font-size:2.4vh;padding:4vh;text-align:center}
 
 /* weather slide */
@@ -518,7 +518,7 @@ const DEMO=new URLSearchParams(location.search).has('demo');
 const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
 const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-17a';
+const VERSION='2026-12-18a';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -718,7 +718,7 @@ function memberForShift(s){
 }
 function quals(name){const m=members.find(x=>x.name===name);return {title:m?.title,q:[...(m?.ems_level?[m.ems_level]:[]),...(m?.fire_quals||[])]}}
 const isMedic=name=>quals(name).q.includes('Paramedic');
-const pb=p=>`<span class="b${EMS.includes(p)?' ems'+(p==='Paramedic'?' medic':''):FIRE.includes(p)?' fire':''}">${esc(p)}</span>`;
+const pb=p=>`<span class="b${EMS.includes(p)?' ems'+(p==='Paramedic'?' medic':p==='AEMT'?' aemt':p==='EMT'?' emt':''):FIRE.includes(p)?' fire':''}">${esc(p)}</span>`;
 function badges(name,extra){const {title:t,q}=quals(name);const l=[...q];if(extra&&!l.includes(extra))l.unshift(extra);
   return (t?`<span class="b title">${esc(t)}</span>`:'')+[...l.filter(p=>EMS.includes(p)),...l.filter(p=>!EMS.includes(p))].map(pb).join('')}
 const plt=g=>(String(g).match(/^([A-D]) Platoon\b/i)||[])[1]?.toUpperCase();
