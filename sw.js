@@ -11,7 +11,9 @@ self.addEventListener('push', e => {
     icon: 'icon-192.png',
     badge: 'badge-72.png',
     requireInteraction: !!d.urgent,
-    vibrate: d.urgent ? [300, 100, 300, 100, 300] : [200],
+    renotify: !!(d.urgent && d.tag),          // an update to the same call alerts again
+    silent: false,
+    vibrate: d.urgent ? [600, 200, 600, 200, 600, 200, 600] : [200],   // longer buzz for dispatch (Fred 12/18)
     data: { url: d.url || './#messages' }
   }));
 });
