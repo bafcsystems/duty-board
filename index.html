@@ -48,7 +48,7 @@ h2:first-child{border-top:0}h2 span{font-weight:500;font-size:13px}h2.un{color:v
 .nm{font-size:20px;font-weight:500;line-height:1.15}
 .bd{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .b{font-size:12px;font-weight:600;padding:1px 7px;border-radius:10px;background:light-dark(#eceff2,#262c33);color:var(--mute);white-space:nowrap}
-.b.ems{background:light-dark(#dde9f8,#1b2a3d);color:light-dark(#1c4f8c,#a9c9f2)}.b.ems.medic{background:#1c4f8c;color:#fff}
+.b.ems{background:light-dark(#dde9f8,#1b2a3d);color:light-dark(#1c4f8c,#a9c9f2)}.b.ems.emt{background:light-dark(#E6F1FB,#13233a);color:light-dark(#0C447C,#a9c9f2);box-shadow:inset 0 0 0 1px light-dark(#85B7EB,#3d6ea8)}.b.ems.aemt{background:light-dark(#378ADD,#1f5fae);color:#fff}.b.ems.medic{background:light-dark(#0C447C,#4a8fe0);color:light-dark(#fff,#04182e)}
 .b.fire{background:light-dark(#fbe3e3,#3d1e1e);color:light-dark(#9b1c1c,#f4a9a9)}
 .b.title{background:var(--bar);color:#fff}.b.src{background:transparent;border:1px solid var(--line)}
 .st{text-align:right;font-size:17px;line-height:1.2}
@@ -155,7 +155,7 @@ textarea{font:16px/1.4 Barlow,sans-serif;min-height:120px;padding:8px 10px;borde
     </form>
     <div id="list"><div class="msg">Loading…</div></div>
     <p class="note" id="srcNote" style="padding:10px 4px 0;margin:0">Shifts come from ESO Scheduling every 15 minutes. Unavailability and volunteer sign-ins appear as soon as they are submitted.</p>
-    <div class="key" style="padding:8px 4px;border:0"><span class="b title">Title</span><span class="b ems">EMS</span><span class="b fire">Fire</span><span>Blue is EMS level, red is fire qualification. Solid blue marks a paramedic.</span></div>
+    <div class="key" style="padding:8px 4px;border:0"><span class="b title">Title</span><span class="b ems emt">EMT</span><span class="b ems aemt">AEMT</span><span class="b ems medic">Paramedic</span><span class="b fire">Fire</span><span>Blue is EMS level (stronger blue = higher level), red is fire qualification.</span></div>
     <div id="up" class="hide"></div>
     <div id="msgs" class="hide">
       <div class="subtabs" role="group" aria-label="Messages">
@@ -381,7 +381,7 @@ function quals(name){
   return {title:m?.title,q:[...(m?.ems_level?[m.ems_level]:[]),...(m?.fire_quals||[])]};
 }
 const isMedic=name=>quals(name).q.includes('Paramedic');
-const pb=p=>`<span class="b${EMS.includes(p)?' ems'+(p==='Paramedic'?' medic':''):FIRE.includes(p)?' fire':''}">${esc(p)}</span>`;
+const pb=p=>`<span class="b${EMS.includes(p)?' ems'+(p==='Paramedic'?' medic':p==='AEMT'?' aemt':p==='EMT'?' emt':''):FIRE.includes(p)?' fire':''}">${esc(p)}</span>`;
 function badges(name,extra){
   const {title,q}=quals(name);const list=[...q];if(extra&&!list.includes(extra))list.unshift(extra);
   const ord=[...list.filter(p=>EMS.includes(p)),...list.filter(p=>!EMS.includes(p))];
