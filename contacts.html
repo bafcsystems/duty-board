@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2026">
+<meta name="robots" content="noindex, nofollow">
+<title>BAFC Contacts</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Contacts module (sql/66, Fred 12/21). Members with access only. All data lives in the database, never in this public file. */
+:root{color-scheme:light;--bg:#eceef1;--card:#fff;--ink:#16191d;--mute:#56606a;--line:#dfe3e7;--red:#b22222;--bar:#1b2026;--blue:#1c4f8c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.hide{display:none!important}
+.top{background:var(--bar);color:#fff;position:sticky;top:0;z-index:5}
+.in{max-width:900px;margin:0 auto;padding:0 max(12px,3vw)}
+.t1{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:6px}
+.t1 img{width:34px;height:34px;border-radius:7px}.t1 b{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em}.t1 a{color:#cfd6dd;margin-left:auto;font-size:15px;padding:10px 0}
+.t2{padding-bottom:8px}
+.cx .t1{display:none!important}.cx .top{top:var(--cxh)}.cx .top .in{max-width:none;padding:0 12px}.cx .t2{padding-top:8px}.cx main.in{max-width:1100px}
+main.in{padding-top:12px;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+input{font:16px Barlow,sans-serif;color:var(--ink);background:var(--card);border:1px solid #bcc4cc;border-radius:8px;padding:8px 12px;min-height:46px;width:100%}
+input[type=checkbox]{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--blue)}
+.mine{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:0 0 12px;min-height:52px}
+.mine small{color:var(--mute);display:block}
+.list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.p{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.p:first-child{border-top:0}
+.nm{font-weight:600;font-size:17px}.meta{color:var(--mute);font-size:14px}
+.em{grid-column:1/-1;font-size:15px}.em a{color:var(--blue);word-break:break-all;display:inline-block;padding:4px 0}
+.ph{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.ph a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:64px;padding:0 14px;border-radius:8px;font-weight:600;text-decoration:none}
+.ph a.call{background:var(--red);color:#fff}.ph a.text{border:1px solid #bcc4cc;color:var(--ink);background:#fff}
+.num{color:var(--mute);font-size:14px;white-space:nowrap}
+.letter{font:700 15px "Barlow Condensed",sans-serif;color:var(--mute);margin:14px 2px 4px;letter-spacing:.05em}
+.empty{padding:28px 14px;text-align:center;color:var(--mute)}
+@media(max-width:520px){.p{grid-template-columns:1fr}.ph{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="in t1"><img src="connect-icon.png" alt=""><b>CONTACTS <small style="font-size:12px;letter-spacing:.06em;background:#fff;color:#16191d;border-radius:4px;padding:2px 6px;vertical-align:middle">BETA</small></b><a href="./">BAFC Connect</a></div>
+  <div class="in t2 hide" id="find"><input type="search" id="q" placeholder="Search name, title or platoon" aria-label="Search contacts" autocomplete="off" enterkeyhint="search"></div>
+</div>
+<main class="in"><div id="m"><div class="empty">Loading…</div></div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="shell.js?v=20261215a"></script>
+<script>
+{
+const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
+const $=s=>document.querySelector(s),M=$('#m');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const digits=v=>String(v||'').replace(/\D/g,'');
+const pretty=v=>{const d=digits(v).replace(/^1(?=\d{10}$)/,'');return d.length===10?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:String(v||'')};
+const telv=v=>{const d=digits(v);return d.length===10?'+1'+d:(d.length===11&&d[0]==='1'?'+'+d:d)};
+const last=n=>String(n||'').trim().split(/\s+/).pop();
+let D=null,q='';
+function draw(){
+  const t=q.toLowerCase(),P=D.people.filter(p=>!t||[p.name,p.title,p.platoon&&('platoon '+p.platoon),p.type,p.ems].join(' ').toLowerCase().includes(t));
+  if(!P.length){$('#list').innerHTML='<div class="empty">No one matches that search.</div>';return}
+  let h='',L='';
+  for(const p of P){const l=last(p.name)[0]?.toUpperCase()||'';if(!t&&l!==L){h+=(L?'</div>':'')+`<div class="letter">${esc(l)}</div><div class="list">`;L=l}else if(!h)h='<div class="list">';
+    const meta=[p.title,p.platoon?p.platoon+' platoon':'',p.ems,p.type].filter(Boolean).join(' · ');
+    const ph=p.mobile?`<span class="num">${esc(pretty(p.mobile))}</span><a class="call" href="tel:${esc(telv(p.mobile))}">Call</a><a class="text" href="sms:${esc(telv(p.mobile))}">Text</a>`
+      :`<span class="num">${p.hidden?'Number hidden':'No number on file'}</span>`;
+    h+=`<div class="p"><div><div class="nm">${esc(p.name)}${p.id===D.me?' <span class="meta">(you)</span>':''}${p.hidden&&p.mobile?' <span class="meta">(hidden from members)</span>':''}</div><div class="meta">${esc(meta)}</div></div><div class="ph">${ph}</div>`
+      +(p.email?`<div class="em"><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></div>`:'')+`</div>`}
+  $('#list').innerHTML=h+'</div>'}
+async function load(){
+  const {data,error}=await sb.rpc('contact_list');
+  if(error){M.innerHTML=`<div class="empty">${esc(/access/i.test(error.message)?'You do not have access to Contacts. Ask Fred or Charles if you need it.':error.message)}<br><br><button onclick="location.href='./'" style="min-height:44px;padding:0 16px">Back to Connect</button></div>`;return}
+  D=data;$('#find').classList.remove('hide');
+  M.innerHTML=(D.has_mobile?`<label class="mine"><input type="checkbox" id="hideMe" ${D.hide_mine?'checked':''}><span>Hide my number from other members<small>Your email still shows. Admins can always see your number.</small></span></label>`:'')+'<div id="list"></div>';
+  const hm=$('#hideMe');if(hm)hm.onchange=async()=>{hm.disabled=true;const r=await sb.rpc('set_hide_my_number',{p_hide:hm.checked});hm.disabled=false;if(r.error){hm.checked=!hm.checked;alert(r.error.message)}};
+  draw()}
+$('#q').oninput=e=>{q=e.target.value.trim();if(D)draw()};
+let started=false;
+async function start(s){if(!s){Connect.stop();M.innerHTML='<div class="empty">Sign in to BAFC Connect first, then open Contacts again.<br><br><button onclick="location.href=\'./\'" style="min-height:44px;padding:0 16px">Go to sign in</button></div>';return}
+  Connect.start(sb);load()}
+sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){started=false;start(null);return}if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&!started){started=!!s;start(s)}});
+}
+</script>
+</body>
+</html>
