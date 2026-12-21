@@ -65,7 +65,7 @@ function draw(){
   if(!P.length){$('#list').innerHTML='<div class="empty">No one matches that search.</div>';return}
   let h='',L='';
   for(const p of P){const l=last(p.name)[0]?.toUpperCase()||'';if(!t&&l!==L){h+=(L?'</div>':'')+`<div class="letter">${esc(l)}</div><div class="list">`;L=l}else if(!h)h='<div class="list">';
-    const meta=[p.title,p.platoon?p.platoon+' platoon':'',p.ems,p.type].filter(Boolean).join(' · ');
+    const meta=[p.title,p.platoon&&!/^none$/i.test(p.platoon)?p.platoon+' platoon':'',p.ems,p.type].filter(Boolean).join(' · ');
     const ph=p.mobile?`<span class="num">${esc(pretty(p.mobile))}</span><a class="call" href="tel:${esc(telv(p.mobile))}">Call</a><a class="text" href="sms:${esc(telv(p.mobile))}">Text</a>`
       :`<span class="num">${p.hidden?'Number hidden':'No number on file'}</span>`;
     h+=`<div class="p"><div><div class="nm">${esc(p.name)}${p.id===D.me?' <span class="meta">(you)</span>':''}${p.hidden&&p.mobile?' <span class="meta">(hidden from members)</span>':''}</div><div class="meta">${esc(meta)}</div></div><div class="ph">${ph}</div>`
