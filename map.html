@@ -12,6 +12,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* dispatched-location pin: bigger, red with a pulse (Fred 12/21) */
+.cpin{position:relative;width:48px;height:64px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}.cpin svg{position:relative;display:block}
+.cpulse{position:absolute;left:4px;top:42px;width:40px;height:40px;border-radius:50%;background:rgba(211,47,47,.45);animation:cpu 1.6s ease-out infinite}
+@keyframes cpu{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.cpulse{animation:none;opacity:.5}}
 /* Pre-planning map (sql/39 pp_features). Members only. Data lives in the database, never in this public file. */
 :root{color-scheme:light;--bg:light-dark(#eceef1,#0e1114);--card:light-dark(#fff,#171b20);--ink:light-dark(#16191d,#eef0f2);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#e1e4e8,#2a3038);--red:#b22222;--blue:#1c4f8c;--ok:#1f7a41}
 *{box-sizing:border-box;min-width:0}
@@ -211,7 +216,7 @@ async function showCall(inc){
   const p=cp.ll;
   $('#call .a').textContent=cp.addr;
   $('#gerr').insertAdjacentHTML('beforebegin',`<div class="lm">${cp.landmark?esc(cp.landmark)+' · ':''}County 911 address${cp.town?' · '+esc(cp.town):''}</div>`);
-  callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:26px;height:26px;border-radius:50% 50% 50% 0;background:#111;border:3px solid #ffeb3b;transform:rotate(-45deg)"></div>',iconSize:[26,26],iconAnchor:[13,26]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(cp.addr));
+  callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div class="cpin"><span class="cpulse"></span><svg viewBox="0 0 48 64" width="48" height="64" aria-hidden="true"><path d="M24 2C12.4 2 3 11.2 3 22.6c0 15.4 21 39.4 21 39.4s21-24 21-39.4C45 11.2 35.6 2 24 2z" fill="#d32f2f" stroke="#fff" stroke-width="3"/><circle cx="24" cy="22.5" r="8" fill="#fff"/></svg></div>',iconSize:[48,64],iconAnchor:[24,62],popupAnchor:[0,-58]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(cp.addr));
   map.invalidateSize();map.setView(p,17);near();
 }
 
