@@ -55,6 +55,17 @@ iframe{width:100%;height:min(55vh,420px);border:0;display:block;border-top:1px s
 {
 const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
 const STATION='2815 Buck Rd, Bryn Athyn, PA 19009';
+// Intersection calls (no street address): county 911 locator, which understands "Road A & Road B" (Fred 12/22, Tom Steiner)
+const XLOC='https://gis.montcopa.org/arcgis/rest/services/Locators/Composite_Locator/GeocodeServer/findAddressCandidates';
+const XAREA={LMOR:['Huntingdon Valley'],BRYN:['Bryn Athyn','Huntingdon Valley'],ABGN:['Abington','Jenkintown','Willow Grove','Glenside','Huntingdon Valley'],CHEL:['Cheltenham','Elkins Park','Glenside','Wyncote','Melrose Park'],UMOR:['Willow Grove','Hatboro'],HATB:['Hatboro']};
+const xName=s=>String(s||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/\s+(AND|&|\/|@|AT)\s+/,' & ');
+async function xing(cross,town,mun){
+  const s=xName(cross);if(!s.includes(' & '))return null;
+  const towns=[town,...(XAREA[String(mun||'').toUpperCase()]||[]),'Huntingdon Valley','Abington','Jenkintown','Willow Grove','Hatboro','Elkins Park','Glenside','Southampton'].filter((v,i,a)=>v&&a.indexOf(v)===i);
+  for(const t of towns){try{const j=await fetch(XLOC+'?SingleLine='+encodeURIComponent(s+', '+t)+'&outSR=4326&maxLocations=1&f=json').then(r=>r.json()),k=(j.candidates||[])[0];
+    if(k&&k.score>=90&&/&/.test(k.address)&&k.location.y>39.95&&k.location.y<40.35&&k.location.x>-75.6&&k.location.x<-74.9)return{ll:[k.location.y,k.location.x],addr:s,town:t,x:true}}catch(e){}}
+  return null}
+
 const $=s=>document.querySelector(s);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const D=d=>new Date(d);
@@ -75,7 +86,8 @@ async function show(){
   const {data:c,error}=await sb.rpc('call_page',{p_incident:inc});
   if(error||!c){$('#out').innerHTML='<div class="card" style="border-radius:10px"><div class="msg">This call is not available. Call pages are being tested and are not open to all members yet.</div></div>';return}
   const kind=c.run_screen==='fire'?'fire':'ems',closed=!!c.closed_at;
-  const dest=`${c.address||''}, ${c.town||''}, PA`;
+  const xg=!c.address&&c.cross_streets?await xing(c.cross_streets,c.town,c.mun):null;   // intersection: navigate to its coordinates
+  const dest=xg?`${xg.ll[0].toFixed(6)},${xg.ll[1].toFixed(6)}`:c.address?`${c.address}, ${c.town||''}, PA`:`${xName(c.cross_streets)}, ${c.town||''}, PA`;
   const route=`https://maps.google.com/maps?saddr=${encodeURIComponent(STATION)}&daddr=${encodeURIComponent(dest)}&dirflg=d&output=embed`;
   const R=(c.responders||[]).slice().sort((a,b)=>(a.mode==='scene')-(b.mode==='scene')||(D(a.eta_at||a.responded_at)-D(b.eta_at||b.responded_at))),mine=R.find(x=>x.me);
   const etaTxt=x=>x.mode==='scene'?'To scene':x.eta_at?(m=>m<=0?'Due now':m+' min')(Math.ceil((D(x.eta_at)-Date.now())/6e4)):'Responding';
@@ -86,7 +98,7 @@ async function show(){
    <div class="card"><div class="in">
      <div class="nature">${esc(title(c.nature||c.code||'Call'))}</div>
      ${c.place?`<div class="place">${esc(c.place)}</div>`:''}
-     <div><div class="addr">${esc(c.address||'Address pending')}</div>${c.apt?`<div class="val">Apt ${esc(c.apt)}</div>`:''}<div class="val">${esc(c.town||'')}${c.map_page?' · Map '+esc(c.map_page):''}</div></div>
+     <div><div class="addr">${esc(c.address||(c.cross_streets?xName(c.cross_streets):'Address pending'))}</div>${!c.address&&c.cross_streets?`<div class="val">Intersection${xg?'':' · not found on the county map, check the address'}</div>`:''}${c.apt?`<div class="val">Apt ${esc(c.apt)}</div>`:''}<div class="val">${esc(c.town||'')}${c.map_page?' · Map '+esc(c.map_page):''}</div></div>
      <div><div class="lbl">Cross streets</div><div class="val">${esc(c.cross_streets||'-')}</div></div>
      <div><div class="lbl">Units due</div><div class="units">${(c.units||[]).map(u=>`<span class="u${ours(u)?' ours':''}">${esc(u)}</span>`).join('')||'-'}</div></div>
      ${closed?'':`<div><div class="lbl">${mine?"You're responding · tap to change":"I'm responding · ETA to station"}</div><div class="resp"><div class="etas">
@@ -96,7 +108,7 @@ async function show(){
      <div><div class="lbl">Responding (${R.length})</div>${who}</div>
      <p class="err" id="err"></p>
      <div class="links"><a href="map.html#${encodeURIComponent(c.incident)}" style="border-color:var(--red)">Hydrants &amp; pre-plans</a><a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}" target="_blank" rel="noopener">Open in Google Maps</a><a href="https://maps.apple.com/?daddr=${encodeURIComponent(dest)}" target="_blank" rel="noopener">Apple Maps</a></div>
-   </div>${c.address?`<iframe src="${route}" title="Route from station" loading="lazy"></iframe>`:''}</div>`;
+   </div>${c.address||xg?`<iframe src="${route}" title="Route from station" loading="lazy"></iframe>`:''}</div>`;
   const go=async(args,el)=>{document.querySelectorAll('.etas .btn,#cancel').forEach(x=>x.disabled=true);
     const {error}=await sb.rpc('respond',{p_incident:inc,...args});
     if(error){$('#err').textContent=error.message;document.querySelectorAll('.etas .btn,#cancel').forEach(x=>x.disabled=false);return}show()};
