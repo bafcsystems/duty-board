@@ -104,29 +104,32 @@ var BoardReport = (function () {
     return b + '<div class="f">Both years are counted with the same rules from the county Detailed Incident Reports. Percentages on small counts, such as unavailable calls or one month of fire dispatches, can swing widely.' +
       (n < 12 ? ' Full year ' + (Y - 1) + ': ' + num(d.prev_full.ems) + ' EMS calls and ' + num(d.prev_full.fire) + ' fire dispatches.' : '') + (Y === 2026 ? ' Early January 2025 is listed by the county under our old numbers (355 and Station 11) and is included.' : '') + '</div>';
   }
-  function noteCell(r) { return r.note ? esc(r.note) : r.needs_note ? 'Needs a note' : ''; }
+  // Board copy carries no patient-identifying detail: no street, hospital, or the nature/location of other calls (Fred 12/22, Charles)
+  function town(w) { var m = String(w || '').match(/,\s*([A-Z]{2,5})\s*$/); return m ? m[1] : ''; }
+  function clean(t) { return String(t || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+at\s+[^,;.]+(,\s*[A-Z]{2,5}\b)?/g, '').replace(/,\s*to\s+[^,;.]+/gi, '').replace(/\s+([,;.])/g, '$1').replace(/\s{2,}/g, ' ').trim(); }
+  function noteCell(r) { return r.note ? esc(clean(r.note)) : r.needs_note ? 'Needs a note' : ''; }
   function missed(d, kind) {
     var tr = function (cells, need) { return '<tr>' + cells.map(function (x, i) { return '<td class="' + (i === cells.length - 1 && need ? 'need' : '') + '">' + x + '</td>'; }).join('') + '</tr>'; };
     var plural = function (n, s) { return n + ' ' + s + (n === 1 ? '' : 's'); }, b = '';
     if (kind === 'ems') {
       var E = d.missed_ems, t = d.both;
       b = '<h2 style="margin-top:0">EMS: ' + plural(E.length, 'call') + ' in our first due with no BAFC ambulance on scene</h2><div class="x">Lower Moreland (LM) and Bryn Athyn (BA).</div>';
-      b += E.length ? table('', ['Date and time', 'Call', 'Where we were', 'Covered by', 'Note'], [12, 20, 37, 16, 15], E.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(r.where), esc(r.us), esc(r.covered), noteCell(r)], r.needs_note); })) : '<div class="x">None this month.</div>';
+      b += E.length ? table('', ['Date and time', 'Call', 'Where we were', 'Covered by', 'Note'], [12, 20, 37, 16, 15], E.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(town(r.where)), esc(clean(r.us)), esc(clean(r.covered)), noteCell(r)], r.needs_note); })) : '<div class="x">None this month.</div>';
       b += '<h2>Toned to both fire and EMS: ' + plural(t.scenes, 'scene') + '</h2><div class="x">Each counts once under fire and once under EMS. Our response is shown for each side.</div>';
       if (t.scenes) b += table('', ['Side', 'Toned', 'Responded', 'Did not respond'], [13, 12, 14, 61], [['Fire', t.fire_yes, t.fire_no], ['EMS', t.ems_yes, t.ems_no]].map(function (s) {
-        return tr([s[0], t.scenes, s[1], s[2].length + (s[2].length ? ': ' + esc(s[2].join('; ')) : '')]); }));
-      return b + '<div class="f">Yellow means CAD cannot explain it, so a person adds the reason (staffing, out of service, training) in Connect. Scenes toned to both are matched by the same address within 30 minutes. House numbers are left off.</div>';
+        return tr([s[0], t.scenes, s[1], s[2].length + (s[2].length ? ': ' + esc(s[2].map(function (x) { return String(x).split(' ')[0]; }).join(', ')) : '')]); }));
+      return b + '<div class="f">Yellow means CAD cannot explain it, so a person adds the reason (staffing, out of service, training) in Connect. Scenes toned to both are matched by the same address within 30 minutes. Street names, hospitals and details of other calls are left off to protect patient privacy.</div>';
     }
     var AS = d.ems_assists || [];
     var F = d.missed_fire, pick = function (k) { return F.filter(function (r) { return k.indexOf(r.kind) >= 0; }); }, L = { recalled: 'Recalled before responding', fire_police: 'Fire police only', no_response: 'Did not respond', not_dispatched: 'No apparatus dispatched' };
-    var tb = function (R, h) { return table('', ['Date and time', 'Call', 'Result', h], [13, 27, 17, 43], R.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(r.where), L[r.kind], esc(r.text) + (r.note ? '<br><b>Note:</b> ' + esc(r.note) : r.needs_note ? '<br><b>Needs a note.</b>' : '')], r.needs_note); })); };
+    var tb = function (R, h) { return table('', ['Date and time', 'Call', 'Result', h], [13, 27, 17, 43], R.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(town(r.where)), L[r.kind], esc(r.text) + (r.note ? '<br><b>Note:</b> ' + esc(clean(r.note)) : r.needs_note ? '<br><b>Needs a note.</b>' : '')], r.needs_note); })); };
     var rc = pick(['recalled']), fp = pick(['fire_police']), ot = pick(['no_response', 'not_dispatched']);
     b = '<h2 style="margin-top:0">Fire: ' + plural(rc.length, 'call') + ' recalled before responding</h2><div class="x">Our apparatus was toned but not en route when units were recalled or held. Wording in quotation marks is from CAD.</div>' + (rc.length ? tb(rc, 'CAD note') : '<div class="x">None this month.</div>');
     if (ot.length) b += '<h2>Fire: ' + plural(ot.length, 'other call') + ' with no 19-1 apparatus responding</h2><div class="x">CAD has no recall message for these.</div>' + tb(ot, 'What CAD shows');
     b += '<h2>Fire: ' + plural(fp.length, 'call') + ' with fire police only</h2><div class="x">Counted in the ' + num((d.counts.fire || [0, 0])[1]) + ' fire dispatches. No 19-1 apparatus was dispatched.</div>' + (fp.length ? tb(fp, 'Note') : '<div class="x">None this month.</div>');
     b += '<h2>EMS Assist Self Dispatched: ' + (AS.length ? plural(AS.length, 'call') : 'none this month') + '</h2><div class="x">' + (AS.length ? 'We did respond to these. ' : '') + ' A 19-1 apparatus put itself on an EMS call. Counted in fire dispatches and fire responses.</div>' +
-      (AS.length ? table('', ['Date and time', 'Call', 'What CAD shows'], [17, 33, 50], AS.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(r.where), esc(r.text)]); })) : '');
-    return b + '<div class="f">Yellow means CAD gives no reason, so a person adds one in Connect. House numbers, names and phone numbers are left off.</div>';
+      (AS.length ? table('', ['Date and time', 'Call', 'What CAD shows'], [17, 33, 50], AS.map(function (r) { return tr([esc(r.when), esc(r.call) + '<br>' + esc(town(r.where)), esc(clean(r.text))]); })) : '');
+    return b + '<div class="f">Yellow means CAD gives no reason, so a person adds one in Connect. Street names, names and phone numbers are left off to protect patient privacy.</div>';
   }
   function kenRows(M) {   // same lines as the Excel version (admin.html boardReport)
     var R = [], g = function (o, k) { return (o || {})[k] || 0; };
