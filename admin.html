@@ -849,9 +849,10 @@ function csvDl(name,rows){if(!rows.length)return;const k=Object.keys(rows[0]),q=
 // Board report in Ken's format (same rows as bod-report/Code.gs), built from the statistics engine (sql/47)
 const BR_MONTHS=['January','February','March','April','May','June','July','August','Sept.','October','November','December'];
 // Combined fire and EMS Board report (data: board_report_data, sql/53; layout: board-report.js, shared with the monthly email)
-const BR_JS='board-report.js?v=20261217a';
+const BR_JS='board-report.js?v=20261222a';
 const brMon=()=>$('#brMonth').value.split('-').map(Number);
 function openDoc(w,html){w.document.open();w.document.write(html);w.document.close()}
+const brClean=t=>String(t||'').replace(/\s*\([^)]*\)/g,'').replace(/\s+at\s+[^,;.]+(,\s*[A-Z]{2,5}\b)?/g,'').replace(/,\s*to\s+[^,;.]+/gi,'').replace(/\s+([,;.])/g,'$1').replace(/\s{2,}/g,' ').trim();
 async function brData(){const [y,m]=brMon();await loadScript(BR_JS);const {data,error}=await sb.rpc('board_report_data',{p_year:y,p_month:m});if(error)throw error;return data}
 async function brGenerate(){const w=window.open('','_blank');if(!w){$('#brNote').textContent='Your browser blocked the new tab. Allow pop-ups for this site, then try again.';return}
   w.document.write('<p style="font:16px Arial;padding:30px">Building the Board report…</p>');$('#brNote').textContent='Building…';
@@ -934,10 +935,10 @@ async function boardReport(){const [y,m]=$('#brMonth').value.split('-').map(Numb
   for(let c=1;c<=13;c++){sh.getCell(2,c).alignment={horizontal:'center'};sh.getCell(2,c).border={bottom:{style:'thin'}}}
   sh.columns.forEach((col,i)=>col.width=i<12?9:i===12?9:i===13?62:i===14?10:3);
   const u=wb.addWorksheet('Unavailable Calls');u.addRow([y+' Unavailable Calls - no EMS crew to handle the call in our first due (Lower Moreland, Bryn Athyn)']).font={name:'Arial',size:11,bold:true};
-  u.addRow(['Date','Time','Location','Town','Call type','Why we were unavailable','Covered by','Covering agency transported','Event','Notes']).font={name:'Arial',size:10,bold:true};
-  (data.unavailable||[]).forEach(r=>u.addRow([r.date,r.time,r.where,r.town,r.type,r.why,r.covered_by||'',r.transported?'Yes':'No',r.incident,'']));
+  u.addRow(['Date','Time','Town','Call type','Why we were unavailable','Covered by','Covering agency transported','Notes']).font={name:'Arial',size:10,bold:true};
+  (data.unavailable||[]).forEach(r=>u.addRow([r.date,r.time,r.town,r.type,brClean(r.why),brClean(r.covered_by||''),r.transported?'Yes':'No','']));   // no street, event number or hospital on the Board copy (Fred 12/22)
   if(!(data.unavailable||[]).length)u.addRow(['','','No unavailable calls']);
-  [12,8,34,16,24,48,14,12,12,30].forEach((w,i)=>u.getColumn(i+1).width=w);
+  [12,8,16,24,48,14,12,30].forEach((w,i)=>u.getColumn(i+1).width=w);
   const d=wb.addWorksheet('Definitions');d.getColumn(1).width=120;
   ['How each line is counted (BAFC Statistics Metric Dictionary, 12/14/26 draft)',
    'Source: county Daily and Monthly Detailed Incident Reports (CAD). County values win over CAD email values. No patient information is read or kept.',
