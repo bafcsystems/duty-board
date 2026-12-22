@@ -211,11 +211,11 @@ async function showCall(inc){
   const k=c.run_screen==='fire'?'fire':'ems';$('#call').className=k;$('#call').style.display='block';
   $('#call').innerHTML=`<div class="n">${esc(title(c.nature||c.code||'Call'))}</div><div class="a">${esc(c.address||'')}</div><small>${esc(c.place||'')}${c.place?' · ':''}${esc(c.town||'')}${c.cross_streets?' · X: '+esc(c.cross_streets):''}</small><div class="err" id="gerr"></div>`;
   // Calls are placed only by the county 911 address point (Fred 12/11): no guessing
-  const cp=c.address?await countyPoint(c.address,c.mun):null;
-  if(!cp){$('#gerr').textContent='No county 911 address point for this address. The call is not placed on the map; use the search box or My location.';return}
+  const cp=c.address?await countyPoint(c.address,c.mun):(c.cross_streets?await xing(c.cross_streets,c.town,c.mun):null);
+  if(!cp){$('#gerr').textContent=c.address?'No county 911 address point for this address. The call is not placed on the map; use the search box or My location.':'This intersection was not found on the county map. Use the search box or My location.';return}
   const p=cp.ll;
   $('#call .a').textContent=cp.addr;
-  $('#gerr').insertAdjacentHTML('beforebegin',`<div class="lm">${cp.landmark?esc(cp.landmark)+' · ':''}County 911 address${cp.town?' · '+esc(cp.town):''}</div>`);
+  $('#gerr').insertAdjacentHTML('beforebegin',`<div class="lm">${cp.landmark?esc(cp.landmark)+' · ':''}${cp.x?'Intersection · county 911 map':'County 911 address'}${cp.town?' · '+esc(cp.town):''}</div>`);
   callPt=p;callMk=L.marker(p,{icon:L.divIcon({className:'',html:'<div class="cpin"><span class="cpulse"></span><svg viewBox="0 0 48 64" width="48" height="64" aria-hidden="true"><path d="M24 2C12.4 2 3 11.2 3 22.6c0 15.4 21 39.4 21 39.4s21-24 21-39.4C45 11.2 35.6 2 24 2z" fill="#d32f2f" stroke="#fff" stroke-width="3"/><circle cx="24" cy="22.5" r="8" fill="#fff"/></svg></div>',iconSize:[48,64],iconAnchor:[24,62],popupAnchor:[0,-58]}),zIndexOffset:1000}).addTo(map).bindPopup(esc(cp.addr));
   map.invalidateSize();map.setView(p,17);near();
 }
@@ -226,6 +226,16 @@ const CG='https://gis.montcopa.org/arcgis/rest/services/';
 const ADDR=CG+'HHS/OPH_EnerGov_Basemap/MapServer/3/query',PARC=CG+'Parcels/Montgomery_County_Parcels/FeatureServer/10/query';
 const ST={RD:'Road',ROAD:'Road',AVE:'Avenue',AV:'Avenue',LN:'Lane',LANE:'Lane',DR:'Drive',DRIVE:'Drive',ST:'Street',STREET:'Street',PIKE:'Pike',PK:'Pike',CIR:'Circle',CT:'Court',PL:'Place',WAY:'Way',BLVD:'Boulevard',TER:'Terrace',TERR:'Terrace',HWY:'Highway'};
 const fullAddr=a=>[a.AddNum_Pre,a.Add_Number,a.AddNum_Suf,a.St_PreDir,a.StreetName,a.St_PosTyp,a.St_PosDir].filter(Boolean).join(' ');
+// Intersection calls (no street address): county 911 locator, which understands "Road A & Road B" (Fred 12/22, Tom Steiner)
+const XLOC='https://gis.montcopa.org/arcgis/rest/services/Locators/Composite_Locator/GeocodeServer/findAddressCandidates';
+const XAREA={LMOR:['Huntingdon Valley'],BRYN:['Bryn Athyn','Huntingdon Valley'],ABGN:['Abington','Jenkintown','Willow Grove','Glenside','Huntingdon Valley'],CHEL:['Cheltenham','Elkins Park','Glenside','Wyncote','Melrose Park'],UMOR:['Willow Grove','Hatboro'],HATB:['Hatboro']};
+const xName=s=>String(s||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/\s+(AND|&|\/|@|AT)\s+/,' & ');
+async function xing(cross,town,mun){
+  const s=xName(cross);if(!s.includes(' & '))return null;
+  const towns=[town,...(XAREA[String(mun||'').toUpperCase()]||[]),'Huntingdon Valley','Abington','Jenkintown','Willow Grove','Hatboro','Elkins Park','Glenside','Southampton'].filter((v,i,a)=>v&&a.indexOf(v)===i);
+  for(const t of towns){try{const j=await fetch(XLOC+'?SingleLine='+encodeURIComponent(s+', '+t)+'&outSR=4326&maxLocations=1&f=json').then(r=>r.json()),k=(j.candidates||[])[0];
+    if(k&&k.score>=90&&/&/.test(k.address)&&k.location.y>39.95&&k.location.y<40.35&&k.location.x>-75.6&&k.location.x<-74.9)return{ll:[k.location.y,k.location.x],addr:s,town:t,x:true}}catch(e){}}
+  return null}
 async function countyPoint(address,mun){
   const m=clean(address).toUpperCase().replace(/[.,#]/g,' ').match(/^(\d+)\s+(.+)$/);if(!m)return null;
   let w=m[2].split(/\s+/).filter(Boolean);if(/^[NSEW]$/.test(w[0])&&w.length>1)w.shift();
