@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather alert · BAFC Connect</title>
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { color-scheme: light dark; --bg:#f4f5f7; --card:#fff; --ink:#1b1f24; --muted:#5f6b78; --line:#d9dee4; --red:#b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1b2026; --ink:#e8ebef; --muted:#9aa5b1; --line:#2c333b; --red:#ff6b61; } }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:560px; margin:0 auto; padding:20px 16px 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .kicker { font-size:13px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--red); margin:0 0 6px; }
+  h1 { font-size:22px; margin:0 0 12px; }
+  #b { white-space:pre-wrap; margin:0 0 18px; }
+  a.btn { display:block; text-align:center; padding:12px; border-radius:10px; text-decoration:none; font-weight:600; margin-top:10px; }
+  a.primary { background:#1f5fbf; color:#fff; }
+  a.ghost { border:1px solid var(--line); color:var(--ink); }
+  .note { color:var(--muted); font-size:13px; margin-top:14px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <p class="kicker">National Weather Service</p>
+    <h1 id="t">Weather alert</h1>
+    <p id="b"></p>
+    <a class="btn primary" href="https://forecast.weather.gov/MapClick.php?lat=40.1362&amp;lon=-75.0674" target="_blank" rel="noopener">Full details from NWS for Bryn Athyn</a>
+    <a class="btn ghost" href="./">Back to Connect</a>
+  </div>
+  <p class="note">Weather alerts come from the National Weather Service for our area. Turn them on or off in My alerts.</p>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const t = (q.get('t') || 'Weather alert').replace(/^WEATHER:\s*/i, '');
+  document.getElementById('t').textContent = t;
+  document.getElementById('b').textContent = q.get('b') || '';
+  document.title = t + ' · BAFC Connect';
+</script>
+</body>
+</html>
