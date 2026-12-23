@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Opening Connect lands on the Home tiles once per visit (Fred 12/23). Alert taps carry a # and go straight to their page. */
+try{if(!location.hash&&!location.search&&!sessionStorage.getItem('cxHome')&&Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k))){sessionStorage.setItem('cxHome','1');location.replace('home.html')}}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2026">
 <meta name="apple-mobile-web-app-capable" content="yes">
