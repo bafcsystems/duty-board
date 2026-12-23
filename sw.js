@@ -14,16 +14,19 @@ self.addEventListener('push', e => {
     renotify: !!(d.urgent && d.tag),          // an update to the same call alerts again
     silent: false,
     vibrate: d.urgent ? [600, 200, 600, 200, 600, 200, 600] : [200],   // longer buzz for dispatch (Fred 12/18)
-    data: { url: d.url || './#messages' }
+    data: { url: d.url || './#messages', weather: String(d.tag || '').startsWith('weather-'), title: d.title || '', body: d.body || '' }
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL(e.notification.data && e.notification.data.url || './#messages', self.registration.scope).href;
+  const nd = e.notification.data || {};
+  // Weather alerts are not inbox messages, so open them on their own page (Fred 12/23: Flood Watch opened a training reminder)
+  const url = new URL(nd.weather ? './alert.html?t=' + encodeURIComponent(nd.title) + '&b=' + encodeURIComponent(nd.body)
+                                 : (nd.url || './#messages'), self.registration.scope).href;
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (url.includes('call.html')) {               // dispatch alert: open the call page
+    if (url.includes('call.html') || url.includes('alert.html')) {               // dispatch alert: open the call page
       const any = all.find(c => c.url.startsWith(self.registration.scope));
       if (any && 'navigate' in any) { await any.navigate(url); await any.focus(); return; }
       await self.clients.openWindow(url); return;
