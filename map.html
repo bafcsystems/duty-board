@@ -223,7 +223,7 @@ async function showCall(inc){
 
 // ---------- County layers (Montgomery County GIS, public) and weather ----------
 const CG='https://gis.montcopa.org/arcgis/rest/services/';
-const ADDR=CG+'HHS/OPH_EnerGov_Basemap/MapServer/3/query',PARC=CG+'Parcels/Montgomery_County_Parcels/FeatureServer/10/query';
+const ADDR=CG+'SSAP/Montgomery_County_Address_Points/FeatureServer/0/query',PARC=CG+'Parcels/Montgomery_County_Parcels/FeatureServer/10/query';
 const ST={RD:'Road',ROAD:'Road',AVE:'Avenue',AV:'Avenue',LN:'Lane',LANE:'Lane',DR:'Drive',DRIVE:'Drive',ST:'Street',STREET:'Street',PIKE:'Pike',PK:'Pike',CIR:'Circle',CT:'Court',PL:'Place',WAY:'Way',BLVD:'Boulevard',TER:'Terrace',TERR:'Terrace',HWY:'Highway'};
 const fullAddr=a=>[a.AddNum_Pre,a.Add_Number,a.AddNum_Suf,a.St_PreDir,a.StreetName,a.St_PosTyp,a.St_PosDir].filter(Boolean).join(' ');
 // Intersection calls (no street address): county 911 locator, which understands "Road A & Road B" (Fred 12/22, Tom Steiner)

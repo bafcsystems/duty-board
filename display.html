@@ -1164,17 +1164,24 @@ function renderActive(){
 }
 setInterval(()=>{renderActive();},60*1000);
 
+// Units dispatched on an open EMS call count as in service even if WebCAD briefly shows them logged off
+// (Fred 12/23: 319-3 showed Logged off at 15:51 while being dispatched). Same rule as private.noamb_check().
+function callAmbs(){const on=new Set(ambs.map(a=>a.unit));const out=[];
+  for(const c of calls){if(!/^E/.test(c.incident||''))continue;const t=+D(c.first_dispatch_email||c.updated_at);if(!(t>0)||Date.now()-t>4*H)continue;
+    if(c.closed_at&&Date.now()-D(c.closed_at)>10*60e3)continue;
+    for(const u of c.ems_units||[])if(/^319-\d+$/.test(u)&&!on.has(u)&&!out.some(x=>x.unit===u)){out.push({unit:u,status:'On call',incident:c.incident,oncall:true})}}
+  return out}
 // ================= our ambulances (WebCAD, logged-on units only) =================
 function renderAmb(){
   // Fred 2026-11-25: show only which 319-n units are logged on with the county (in service), not their call status.
   // 319-1/2/3 green; 319-6x amber. Units on a call stay listed.
   const num=u=>+u.split('-')[1];
-  const L=(ambs.length?ambs:DEMO?demoAmbs():[]).filter(a=>/^319-\d+$/.test(a.unit)).sort((p,q)=>num(p.unit)-num(q.unit)),box=$('#ambSide');
+  const L=(ambs.length||callAmbs().length?[...ambs,...callAmbs()]:DEMO?demoAmbs():[]).filter(a=>/^319-\d+$/.test(a.unit)).sort((p,q)=>num(p.unit)-num(q.unit)),box=$('#ambSide');
   $('#side').classList.toggle('busy',L.length>=2);box.classList.toggle('hide',!lastLoad&&!DEMO);
   const stale=!DEMO&&settings.webcad_last_sync&&Date.now()-D(settings.webcad_last_sync)>3*60e3;
   box.classList.toggle('stale',!!stale);box.classList.toggle('alarm',!stale&&!L.length&&(!!lastLoad||DEMO));
   if(stale){box.innerHTML='<h4>Ambulance Status</h4><div class="u none"><b>County status not updating</b></div>';return}
-  box.innerHTML=`<h4>Ambulance Status</h4>`+(L.map(a=>`<div class="u ${/^319-6\d$/.test(a.unit)?'amb6':'aok'}"><b>${esc(a.unit)}${rotTag(a.unit).replace('PRIMARY','PRI').replace('SECONDARY','2ND')}</b><span>In Service</span></div>`).join('')
+  box.innerHTML=`<h4>Ambulance Status</h4>`+(L.map(a=>`<div class="u ${/^319-6\d$/.test(a.unit)?'amb6':'aok'}"><b>${esc(a.unit)}${rotTag(a.unit).replace('PRIMARY','PRI').replace('SECONDARY','2ND')}</b><span>${a.oncall?'On call '+esc(a.incident):'In Service'}</span></div>`).join('')
     ||'<div class="u none"><b>NO AMBULANCE IN SERVICE</b></div>');
 }
 
@@ -1190,7 +1197,7 @@ function naState(){
   if(DEMO||!lastLoad)return null;
   if(!settings.webcad_last_sync||Date.now()-D(settings.webcad_last_sync)>3*60e3)
     return{mode:'unknown',since:settings.webcad_last_sync?D(settings.webcad_last_sync):null};
-  if(ambs.some(a=>/^319-\d+$/.test(a.unit))){naSeen=null;return null}
+  if(ambs.some(a=>/^319-\d+$/.test(a.unit))||callAmbs().length){naSeen=null;return null}
   const g=gaps.find(x=>x.kind==='none'&&!x.ended_at),since=g?D(g.started_at):(naSeen=naSeen||new Date());
   if(Date.now()-since<NA_GRACE)return null;
   return{mode:'none',since,id:g?'g'+g.id:'local'};
