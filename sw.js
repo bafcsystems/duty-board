@@ -26,7 +26,7 @@ self.addEventListener('notificationclick', e => {
                                  : (nd.url || './#messages'), self.registration.scope).href;
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (url.includes('call.html') || url.includes('alert.html')) {               // dispatch alert: open the call page
+    if (!url.endsWith('#messages')) {               // dispatch, weather and no-ambulance alerts go to their own page, not Messages
       const any = all.find(c => c.url.startsWith(self.registration.scope));
       if (any && 'navigate' in any) { await any.navigate(url); await any.focus(); return; }
       await self.clients.openWindow(url); return;
