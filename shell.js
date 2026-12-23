@@ -96,7 +96,7 @@ function draw(){if(!H||!data)return;const b=document.body,{m,p}=where(),r=isRail
     +`<button type="button" id="cxMo"${more||inRest?' class="on"':''} aria-expanded="${more}">${ic('dots')}<span>More</span></button>`;
   if(B._h!==bh)B.innerHTML=B._h=bh;
   const tile=(u,i,n,on)=>`<a href="${esc(u)}"${on?' class="on"':''}>${ic(i)}<span>${esc(n)}</span></a>`;
-  const kh=`<strong>More</strong><div class="cxkg">${tile(HOME(),'apps','Home',false)}${rest.map(x=>tile(abs(x.url).href,x.icon,x.name,x===m)).join('')}${M.some(x=>x.key==='msgs')?tile(abs('./#my-alerts').href,'bell','My alerts',false):''}</div>`;
+  const kh=`<strong>More</strong><div class="cxkg">${tile(HOME(),'apps','Home',false)}${rest.map(x=>tile(abs(x.url).href,x.icon,x.name,x===m)).join('')}${M.some(x=>x.key==='msgs')?tile(abs('./#my-alerts').href,'user','My alerts',false):''}</div>`;
   if(K._h!==kh)K.innerHTML=K._h=kh;
   const s=m&&m.pages.length>1?`<select aria-label="${esc(m.name)} page">${m.pages.map(q=>`<option value="${esc(abs(q.url).href)}"${q===p?' selected':''}>${esc(q.label)}</option>`).join('')}</select>`:'';
   if(S._h!==s)S.innerHTML=S._h=s;S.classList.toggle('has',!!s);
