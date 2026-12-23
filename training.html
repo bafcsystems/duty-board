@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2026">
+<meta name="robots" content="noindex, nofollow">
+<title>BAFC Training</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Training module (sql/68, Fred 12/23/2026). Certs, requirements, drills, team building and training hours.
+   All data lives in the database behind training_* functions, never in this public file. */
+:root{color-scheme:light;--bg:#eceef1;--card:#fff;--alt:#f6f7f9;--ink:#16191d;--mute:#56606a;--line:#dfe3e7;--red:#b22222;--redbg:#fbe6e6;--amb:#8a5200;--ambbg:#fdf0d9;--ok:#1f7a41;--okbg:#e2f3e8;--bar:#1b2026;--blue:#1c4f8c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+.hide{display:none!important}
+.top{background:var(--bar);color:#fff;position:sticky;top:0;z-index:5}
+.in{max-width:1000px;margin:0 auto;padding:0 max(12px,3vw)}
+.t1{display:flex;align-items:center;gap:10px;padding-top:8px;padding-bottom:6px}
+.t1 img{width:34px;height:34px;border-radius:7px}.t1 b{font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em}.t1 a{color:#cfd6dd;margin-left:auto;font-size:15px;padding:10px 0}
+#nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#nav button{flex:none;border:0;border-radius:0;background:none;color:#cfd6dd;font:600 15px Barlow,sans-serif;padding:0 13px;border-bottom:3px solid transparent;min-height:44px}
+#nav button[aria-current=page]{color:#fff;border-color:var(--red)}
+.cx .t1,.cx #nav{display:none!important}.cx .top{top:var(--cxh)}.cx .top .in{max-width:none;padding:0 12px}.cx main.in{max-width:1200px}
+main.in{padding-top:14px;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+h2{font:700 22px/1.15 "Barlow Condensed",sans-serif;margin:18px 0 8px}h2:first-child{margin-top:0}h2 small{font:500 14px Barlow,sans-serif;color:var(--mute)}
+h3{font:700 16px Barlow,sans-serif;margin:16px 0 6px;color:var(--mute)}
+button,input,select,textarea{font:16px Barlow,sans-serif}
+input,select,textarea{color:var(--ink);background:var(--card);border:1px solid #bcc4cc;border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+textarea{min-height:70px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--blue)}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid #bcc4cc;background:var(--card);color:var(--ink);font-weight:600;padding:0 14px}
+button.go{background:var(--red);border-color:var(--red);color:#fff}button.lnk{border:0;background:none;color:var(--blue);text-decoration:underline;padding:0 4px;min-height:32px}
+button:disabled{opacity:.45;cursor:default}
+:is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid #4a90e2;outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:6px}
+.tile{background:var(--card);border-radius:10px;padding:10px 14px;box-shadow:0 1px 2px #0002;font-size:14px;color:var(--mute)}
+.tile b{display:block;font:700 32px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}.tile.r b{color:var(--red)}.tile.a b{color:var(--amb)}.tile.g b{color:var(--ok)}
+.box{background:var(--card);border-radius:10px;padding:14px;box-shadow:0 1px 2px #0002;margin-bottom:12px}
+.list{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 2px #0002}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}.row.click{cursor:pointer}.row.click:hover{background:var(--alt)}
+.nm{font-weight:600}.meta{color:var(--mute);font-size:14px}
+.chip{display:inline-block;font:600 12.5px Barlow,sans-serif;border-radius:6px;padding:1px 7px;white-space:nowrap;background:#e6eaee;color:#3f4953}
+.chip.r{background:var(--redbg);color:#961b1b}.chip.a{background:var(--ambbg);color:var(--amb)}.chip.g{background:var(--okbg);color:#17613a}
+.tw{overflow-x:auto;background:var(--card);border-radius:10px;box-shadow:0 1px 2px #0002}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+th{background:var(--alt);font-weight:600;color:var(--mute);position:sticky;top:0}
+td.n,th.n{text-align:right}
+table.grid td{padding:5px 6px}table.grid th{font-size:12.5px;white-space:normal;min-width:62px}
+table.grid td.nmc{position:sticky;left:0;background:var(--card);font-weight:600}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 12px}.g .w{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute)}label input,label select,label textarea{margin-top:3px}
+label.ck{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:15px;font-weight:500;min-height:40px}label.ck input{margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:40px}.seg button[aria-pressed=true]{background:var(--bar);color:#fff;border-color:var(--bar)}
+.ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 12px;max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#fff}
+.say{background:var(--ambbg);border-radius:8px;padding:10px 14px;margin:0 0 12px}.say.good{background:var(--okbg)}.say.bad{background:var(--redbg)}
+.empty{padding:24px 14px;text-align:center;color:var(--mute)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:0 0 10px}.tools>*{flex:0 1 auto}.tools label{min-width:150px}
+details summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--bar);color:#fff;padding:10px 18px;border-radius:10px;font-weight:600;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw}#toast.on{opacity:1}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+@media print{.top,#toast,.tools,button{display:none!important}body{background:#fff}.tw,.box,.list,.tile{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="in t1"><img src="connect-icon.png" alt=""><b>TRAINING <small style="font-size:12px;letter-spacing:.06em;background:#fff;color:#16191d;border-radius:4px;padding:2px 6px;vertical-align:middle">BETA</small></b><a href="./">BAFC Connect</a></div>
+  <div class="in"><nav id="nav" class="hide" aria-label="Training"></nav></div>
+</div>
+<main class="in"><div id="say"></div><div id="m"><div class="empty">Loading…</div></div></main>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="shell.js?v=20261215a"></script>
+<script>
+{
+const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
+const $=s=>document.querySelector(s),M=$('#m'),SAY=$('#say');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
+const fd=v=>{if(!v)return '';const d=new Date(String(v).length===10?v+'T12:00:00':v);return d.toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})};
+const fdt=v=>{if(!v)return '';const d=new Date(v);return fd(v)+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
+const hr=v=>v==null||v===''?'':(Math.round(Number(v)*10)/10).toLocaleString();
+const KIND={drill:'Drill',team_building:'Team building',impromptu:'Impromptu',course:'Internal course',driver:'Driver training',external:'External course',online:'Online course'};
+const ST={current:['g','Current'],'on file':['g','On file'],met:['g','Met'],'due soon':['a','Due soon'],rerun:['a','Rerun for employment'],expired:['r','Expired'],missing:['r','Missing'],'not required':['','Not required']};
+const chip=(s,due,via)=>{const x=ST[s]||['',s];return `<span class="chip ${x[0]}">${esc(x[1])}${due?' '+fd(due):''}${via?' via '+esc(via):''}</span>`};
+const rpc=async(f,a)=>{const {data,error}=await sb.rpc(f,a||{});if(error)throw new Error(error.message);return data};
+const fail=e=>{SAY.innerHTML=`<div class="say bad">${esc(e.message||e)}</div>`};
+let ME=null,ROSTER=null;
+const PAGES=[['me','My training',1],['log','Log a session',1],['sessions','Sessions',1],['dashboard','Dashboard',2],['reports','Reports',2],['settings','Settings',2]];
+function nav(cur){const lv=ME?.manage?2:1;$('#nav').innerHTML=PAGES.filter(p=>p[2]<=lv&&(p[0]!=='log'||ME?.can_log)).map(p=>`<button aria-current="${cur===p[0]?'page':'false'}" onclick="location.hash='${p[0]}'">${p[1]}</button>`).join('');$('#nav').classList.remove('hide')}
+function route(){SAY.innerHTML='';const h=location.hash.slice(1)||'me',[k,v]=h.split('=');nav(k);
+  const go={me:()=>pageMe(v),log:()=>pageLog(v),sessions:pageSessions,session:()=>pageSession(v),dashboard:pageDash,reports:pageReports,settings:pageSettings}[k]||pageMe;
+  M.innerHTML='<div class="empty">Loading…</div>';Promise.resolve(go()).catch(fail)}
+
+/* ---------- My training (or any member, for Manage) ---------- */
+async function pageMe(who){
+  const d=await rpc('training_me',who?{p_member:who}:{});ME.can_log=d.can_log;ME.manage=d.manage;
+  let pick='';
+  if(d.manage){const A=await rpc('training_admin');pick=`<div class="tools"><label>Show member<select id="who">${A.people.map(p=>`<option value="${p.id}" ${p.id===d.member.id?'selected':''}>${esc(p.name)}${p.career?'':' (volunteer)'}</option>`).join('')}</select></label></div>`}
+  const role=[d.member.role,d.member.ff?'FF':''].filter(Boolean).join('/')||'role not set';
+  const st=d.status||[],bad=st.filter(s=>['expired','missing'].includes(s.status)).length,soon=st.filter(s=>['due soon','rerun'].includes(s.status)).length;
+  const y=new Date().getFullYear(),hy=(d.hours||[]).find(h=>h.year===y)||{};
+  let h=pick+`<h2>${esc(d.member.name)} <small>${esc(role)}${d.member.career?' · career':''}</small></h2>
+  <div class="tiles"><div class="tile ${bad?'r':'g'}"><b>${bad}</b>Expired or missing</div><div class="tile ${soon?'a':''}"><b>${soon}</b>Due soon or rerun</div>
+  <div class="tile"><b>${hr(hy.drill)||0}</b>Drill hours ${y}</div><div class="tile"><b>${hr(hy.team_building)||0}</b>Team building hours ${y}</div><div class="tile"><b>${hr((hy.internal||0)+(hy.external||0))||0}</b>All training hours ${y}</div></div>`;
+  h+='<h2>Required certifications <small>SOP 2110 / SOP 1400</small></h2>'+(st.length?`<div class="list">${st.map(s=>`<div class="row"><div class="nm">${esc(s.name)}${s.last_date&&s.status!=='not required'?` <span class="meta">last ${fd(s.last_date)}</span>`:''}</div><div>${chip(s.status,s.due,s.via)}</div></div>`).join('')}</div>`:'<div class="box meta">No requirements are set for this member yet.</div>');
+  h+=`<h2>Training hours by year</h2><div class="tw"><table><tr><th>Year</th><th class="n">Drill</th><th class="n">Team building</th><th class="n">Internal</th><th class="n">External</th><th class="n">Sessions</th></tr>${(d.hours||[]).map(x=>`<tr><td>${x.year}</td><td class="n">${hr(x.drill)}</td><td class="n">${hr(x.team_building)}</td><td class="n">${hr(x.internal)}</td><td class="n">${hr(x.external)}</td><td class="n">${x.sessions}</td></tr>`).join('')||'<tr><td colspan="6" class="meta">No sessions recorded.</td></tr>'}</table></div>`;
+  const C=(d.certs||[]).filter(c=>!c.training&&!c.superseded),T=(d.certs||[]).filter(c=>c.training),S=(d.certs||[]).filter(c=>!c.training&&c.superseded);
+  const crow=c=>`<tr><td>${esc(c.catalog||c.title)}${c.detail?`<div class="meta">${esc(c.detail)}</div>`:''}</td><td>${fd(c.issued)}</td><td>${fd(c.expires)}</td><td>${esc(c.source)}${c.rerun?' <span class="chip a">volunteer purpose</span>':''}</td>${d.manage?`<td class="meta" style="white-space:normal;max-width:340px">${esc(c.doc||'')}</td>`:''}</tr>`;
+  const head=`<tr><th>Certification</th><th>Issued</th><th>Expires</th><th>Source</th>${d.manage?'<th>File (Training Records)</th>':''}</tr>`;
+  h+=`<h2>Certificates on file <small>${C.length}</small></h2><div class="tw"><table>${head}${C.map(crow).join('')}</table></div>`;
+  if(S.length)h+=`<details style="margin-top:8px"><summary>Older copies (${S.length})</summary><div class="tw"><table>${head}${S.map(crow).join('')}</table></div></details>`;
+  if(T.length)h+=`<details style="margin-top:8px"><summary>Course and con ed certificates (${T.length})</summary><div class="tw"><table>${head}${T.map(crow).join('')}</table></div></details>`;
+  const SS=d.sessions||[];
+  h+=`<h2>Sessions <small>${SS.length}</small></h2><div class="list">${SS.slice(0,60).map(s=>`<div class="row click" onclick="location.hash='session=${s.id}'"><div><div class="nm">${esc(s.title)}</div><div class="meta">${fd(s.date)} · ${KIND[s.kind]||s.kind}${s.topic?' · '+esc(s.topic):''}</div></div><div>${hr(s.hours)} hrs ${s.status!=='attended'?'<span class="chip a">'+esc(s.status)+'</span>':''}</div></div>`).join('')||'<div class="empty">No sessions yet.</div>'}</div>${SS.length>60?'<div class="meta" style="margin-top:6px">Showing the latest 60. Reports have the full list.</div>':''}`;
+  M.innerHTML=h;const w=$('#who');if(w)w.onchange=()=>location.hash='me='+w.value;
+}
+
+/* ---------- Log or edit a session ---------- */
+async function pageLog(id){
+  if(!ME.can_log){M.innerHTML='<div class="box">Logging training is for officers, Charles, and members Fred or Charles set up. Ask them if you need it.</div>';return}
+  ROSTER=ROSTER||await rpc('training_roster');
+  let s={kind:'drill',title:'',topic:'',iso_cats:[],tags:[],starts_at:null,hours:2,location:'Bryn Athyn Fire Co',instructor:'',notes:'',attendance:[]};
+  if(id){s=await rpc('training_session_get',{p_id:id});if(!s.editable){M.innerHTML='<div class="box">This session can no longer be edited here. Fred, Charles or Jim can change it.</div>';return}}
+  const now=new Date(),dflt=new Date(now.getTime()-now.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+  const loc=v=>{if(!v)return dflt;const d=new Date(v);return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+  const att=new Map((s.attendance||[]).map(a=>[a.member_id,a]));
+  const P=ROSTER.members.slice().sort((a,b)=>(b.on_duty-a.on_duty)||a.name.localeCompare(b.name));
+  M.innerHTML=`<h2>${id?'Edit session':'Log a session'}</h2>
+  <div class="box"><div class="g">
+   <div class="w"><label>Type</label><div class="seg" id="kind">${Object.entries(KIND).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${s.kind===k}">${v}</button>`).join('')}</div></div>
+   <label class="w">Title<input id="title" value="${esc(s.title)}" placeholder="e.g. Ladder ops: ground ladder throws"></label>
+   <label class="w">Topic or objective<input id="topic" value="${esc(s.topic||'')}" placeholder="What was covered"></label>
+   <label>Date and start time<input type="datetime-local" id="when" value="${loc(s.starts_at)}"></label>
+   <label>Hours<input type="number" id="hours" min="0.25" max="24" step="0.25" value="${s.hours}"></label>
+   <label>Location<input id="loc" value="${esc(s.location||'')}"></label>
+   <label>Instructor<input id="instr" value="${esc(s.instructor||'')}" placeholder="Name(s)"></label>
+   <div class="w"><label>ISO categories</label><div class="seg" id="iso">${(ROSTER.iso||[]).map(c=>`<button type="button" data-c="${esc(c)}" aria-pressed="${(s.iso_cats||[]).includes(c)}">${esc(c)}</button>`).join('')}</div></div>
+   ${ROSTER.tags.length?`<div class="w"><label>This session renews</label><div class="seg" id="tags">${ROSTER.tags.map(t=>`<button type="button" data-t="${t.id}" aria-pressed="${(s.tags||[]).includes(t.id)}">${esc(t.name)}</button>`).join('')}</div><div class="meta">Pick only if the session meets the yearly refresher requirement.</div></div>`:''}
+   <label class="w">Notes<textarea id="notes">${esc(s.notes||'')}</textarea></label>
+  </div></div>
+  <h2>Attendance <small id="cnt"></small></h2>
+  <div class="box"><div class="tools"><label style="flex:1 1 240px">Find a member<input id="pf" placeholder="Type a name"></label><button type="button" id="duty">Add everyone on duty now</button><button type="button" id="none">Clear</button></div>
+  <div class="ppl" id="ppl">${P.map(p=>`<label class="ck" data-n="${esc(p.name.toLowerCase())}"><input type="checkbox" value="${p.id}" ${att.has(p.id)&&att.get(p.id).status==='attended'?'checked':''}> ${esc(p.name)}${p.on_duty?' <span class="chip g">on duty</span>':''}</label>`).join('')}</div>
+  <div class="meta" style="margin-top:6px">Everyone ticked gets the session hours. Fred, Charles or Jim lock the session after review; you can edit it for 7 days.</div></div>
+  <div class="tools"><button class="go" id="save">${id?'Save changes':'Save session'}</button><button type="button" onclick="history.back()">Cancel</button></div>`;
+  const tog=(sel,attr)=>$(sel)&&$(sel).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(sel==='#kind')$(sel).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'&&sel!=='#kind'?'false':'true')});
+  tog('#kind');tog('#iso');tog('#tags');
+  const cnt=()=>$('#cnt').textContent=$('#ppl').querySelectorAll('input:checked').length+' attending';cnt();
+  $('#ppl').onchange=cnt;
+  $('#pf').oninput=e=>{const t=e.target.value.toLowerCase();$('#ppl').querySelectorAll('label').forEach(l=>l.classList.toggle('hide',!!t&&!l.dataset.n.includes(t)))};
+  $('#duty').onclick=()=>{const on=new Set(ROSTER.members.filter(m=>m.on_duty).map(m=>m.id));$('#ppl').querySelectorAll('input').forEach(i=>{if(on.has(i.value))i.checked=true});cnt()};
+  $('#none').onclick=()=>{$('#ppl').querySelectorAll('input').forEach(i=>i.checked=false);cnt()};
+  $('#save').onclick=async()=>{const b=$('#save');b.disabled=true;
+    try{const p={id:id||null,kind:$('#kind [aria-pressed=true]')?.dataset.k||'drill',title:$('#title').value,topic:$('#topic').value,
+      starts_at:new Date($('#when').value).toISOString(),hours:$('#hours').value,location:$('#loc').value,instructor:$('#instr').value,notes:$('#notes').value,
+      iso_cats:[...document.querySelectorAll('#iso [aria-pressed=true]')].map(x=>x.dataset.c),tags:[...document.querySelectorAll('#tags [aria-pressed=true]')].map(x=>x.dataset.t),
+      oic_id:s.oic_id||null,
+      attendance:[...$('#ppl').querySelectorAll('input:checked')].map(i=>({member_id:i.value,status:'attended',role:'attendee'}))};
+      if(!p.attendance.length&&!confirm('No one is ticked as attending. Save anyway?')){b.disabled=false;return}
+      const nid=await rpc('training_session_save',{p});toast('Session saved');location.hash='session='+nid}
+    catch(e){fail(e);b.disabled=false;scrollTo(0,0)}};
+}
+
+/* ---------- Sessions list and detail ---------- */
+let SF={year:new Date().getFullYear(),kind:''};
+async function pageSessions(){
+  const L=await rpc('training_sessions',{p_from:`${SF.year}-01-01`,p_to:`${SF.year}-12-31`});
+  const R=L.filter(s=>!SF.kind||s.kind===SF.kind),y0=new Date().getFullYear();
+  M.innerHTML=`<div class="tools"><label>Year<select id="yr">${[y0,y0-1,y0-2,y0-3].map(y=>`<option ${y===SF.year?'selected':''}>${y}</option>`).join('')}</select></label>
+  <label>Type<select id="kd"><option value="">All types</option>${Object.entries(KIND).map(([k,v])=>`<option value="${k}" ${SF.kind===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  ${ME.can_log?'<button class="go" onclick="location.hash=\'log\'">Log a session</button>':''}</div>
+  <h2>Sessions <small>${R.length}${ME.manage?'':' you logged, ran or attended'}</small></h2>
+  <div class="list">${R.map(s=>`<div class="row click" onclick="location.hash='session=${s.id}'"><div><div class="nm">${esc(s.title)}</div><div class="meta">${fdt(s.date)} · ${KIND[s.kind]||s.kind}${s.instructor?' · '+esc(s.instructor):''}${s.source==='eso'?' · from ESO':''}</div></div>
+   <div>${s.attended} attended · ${hr(s.hours)} hrs ${s.locked?'<span class="chip">Locked</span>':'<span class="chip a">Open</span>'}</div></div>`).join('')||'<div class="empty">No sessions for this filter.</div>'}</div>`;
+  $('#yr').onchange=e=>{SF.year=+e.target.value;pageSessions().catch(fail)};$('#kd').onchange=e=>{SF.kind=e.target.value;pageSessions().catch(fail)};
+}
+async function pageSession(id){
+  const s=await rpc('training_session_get',{p_id:id}),A=s.attendance||[],att=A.filter(a=>a.status==='attended');
+  M.innerHTML=`<h2>${esc(s.title)} <small>${KIND[s.kind]||s.kind}</small></h2>
+  <div class="box"><div class="g">
+   <div><div class="meta">When</div>${fdt(s.starts_at)}</div><div><div class="meta">Hours</div>${hr(s.hours)}</div><div><div class="meta">Man-hours</div>${hr(att.reduce((t,a)=>t+Number(a.hours??s.hours),0))}</div>
+   <div><div class="meta">Location</div>${esc(s.location||'')}</div><div><div class="meta">Instructor</div>${esc(s.instructor||'')}</div><div><div class="meta">Officer in charge</div>${esc(s.oic_name||'')}</div>
+   ${s.topic?`<div class="w"><div class="meta">Topic</div>${esc(s.topic)}</div>`:''}
+   ${(s.iso_cats||[]).length?`<div class="w"><div class="meta">ISO categories</div>${s.iso_cats.map(c=>`<span class="chip">${esc(c)}</span>`).join(' ')}</div>`:''}
+   ${(s.tag_names||[]).length?`<div class="w"><div class="meta">Renews</div>${s.tag_names.map(c=>`<span class="chip g">${esc(c)}</span>`).join(' ')}</div>`:''}
+   ${s.notes?`<div class="w"><div class="meta">Notes</div>${esc(s.notes)}</div>`:''}
+   <div class="w meta">${s.source==='eso'?'Imported from ESO. ':'Logged by '+esc(s.created_name||'')+'. '}${s.locked_at?'Locked '+fd(s.locked_at)+(s.locked_name?' by '+esc(s.locked_name):''):'Open: not locked yet.'}</div>
+  </div></div>
+  <h2>Attendance <small>${att.length} attended${A.length>att.length?', '+(A.length-att.length)+' on roster but not attended':''}</small></h2>
+  <div class="list">${A.map(a=>`<div class="row"><div class="nm">${esc(a.name)}</div><div>${a.status==='attended'?hr(a.hours??s.hours)+' hrs':'<span class="chip a">'+esc(a.status)+'</span>'}</div></div>`).join('')||'<div class="empty">No attendance recorded.</div>'}</div>
+  <div class="tools" style="margin-top:12px">${s.editable?`<button onclick="location.hash='log=${s.id}'">Edit</button>`:''}
+   ${s.can_lock?(s.locked_at?'<button id="unlock">Unlock</button>':'<button class="go" id="lock">Lock as final</button>'):''}
+   ${s.editable?'<button id="del">Delete</button>':''}<button onclick="history.back()">Back</button></div>`;
+  const on=(sel,f)=>{const b=$(sel);if(b)b.onclick=async()=>{b.disabled=true;try{await f();}catch(e){fail(e);b.disabled=false}}};
+  on('#lock',async()=>{await rpc('training_session_lock',{p_id:id,p_lock:true});toast('Locked');pageSession(id)});
+  on('#unlock',async()=>{if(!confirm('Unlock this session so it can be changed?'))return;await rpc('training_session_lock',{p_id:id,p_lock:false});pageSession(id)});
+  on('#del',async()=>{if(!confirm('Delete this session and its attendance?'))return;await rpc('training_session_delete',{p_id:id});toast('Deleted');location.hash='sessions'});
+}
+
+/* ---------- Dashboard (Fred, Charles, training officer) ---------- */
+let DY=new Date().getFullYear(),DV='career';
+async function pageDash(){
+  const d=await rpc('training_dashboard',{p_year:DY}),t=d.totals||{},R=d.requirements||[],y0=new Date().getFullYear();
+  const P=d.people.filter(p=>DV==='all'||(DV==='career'?p.career:!p.career));
+  let exp=0,soon=0;const due=[];
+  for(const p of d.people)for(const [k,v] of Object.entries(p.status||{})){if(['expired','missing'].includes(v.s))exp++;if(['due soon','rerun'].includes(v.s))soon++;
+    if(['expired','due soon'].includes(v.s)&&v.due)due.push({n:p.name,k,s:v.s,due:v.due})}
+  due.sort((a,b)=>a.due.localeCompare(b.due));
+  const short=n=>n.replace('PA EMT or Paramedic','PA cert').replace('PA Child Abuse Check','Child abuse').replace('PA Driving History','Driving hist.').replace('Hazmat Operations','Hazmat Ops').replace('Driver license','License');
+  let h=`<div class="tools"><label>Year<select id="yr">${[y0,y0-1,y0-2,y0-3].map(y=>`<option ${y===DY?'selected':''}>${y}</option>`).join('')}</select></label>
+   <label>Show<select id="vw"><option value="career" ${DV==='career'?'selected':''}>Career staff</option><option value="vol" ${DV==='vol'?'selected':''}>Volunteers</option><option value="all" ${DV==='all'?'selected':''}>Everyone</option></select></label>
+   <button onclick="print()">Print</button></div>
+  <div class="tiles">
+   <div class="tile r"><b>${exp}</b>Expired or missing (all requirements)</div><div class="tile a"><b>${soon}</b>Due within 90 days or rerun</div>
+   <div class="tile"><b>${t.drill_sessions||0}</b>Drills in ${DY}</div><div class="tile"><b>${hr(t.drill_manhours)||0}</b>Drill man-hours</div>
+   <div class="tile"><b>${t.tb_sessions||0}</b>Team building sessions</div><div class="tile"><b>${hr(t.tb_manhours)||0}</b>Team building man-hours</div>
+   <div class="tile"><b>${hr(t.internal_hours)||0}</b>Internal training hours</div><div class="tile"><b>${hr(t.external_hours)||0}</b>External course hours</div>
+   <div class="tile ${t.unlocked?'a':''}"><b>${t.unlocked||0}</b>Sessions waiting for final lock</div></div>`;
+  h+=`<h2>Certification status <small>${P.length} people · click a name for detail</small></h2><div class="tw"><table class="grid"><tr><th>Member</th>${R.map(r=>`<th>${esc(short(r))}</th>`).join('')}</tr>
+   ${P.map(p=>`<tr><td class="nmc"><button class="lnk" onclick="location.hash='me=${p.id}'">${esc(p.name)}</button></td>${R.map(r=>{const v=(p.status||{})[r];if(!v)return '<td class="meta">-</td>';const x=ST[v.s]||['',v.s];return `<td><span class="chip ${x[0]}" title="${esc(v.s)}${v.due?' '+fd(v.due):''}${v.via?' via '+esc(v.via):''}">${v.s==='not required'?'n/a':v.due?fd(v.due).slice(0,6)+fd(v.due).slice(8):esc(x[1])}</span></td>`}).join('')}</tr>`).join('')}</table></div>
+   <div class="meta" style="margin-top:4px">Green current or on file · amber due within 90 days or rerun · red expired or missing. Dates are expiration or renewal due dates.</div>`;
+  h+=`<h2>Expired and expiring <small>${due.length}</small></h2><div class="tw"><table><tr><th>Due</th><th>Member</th><th>Requirement</th><th>Status</th></tr>${due.map(x=>`<tr><td>${fd(x.due)}</td><td>${esc(x.n)}</td><td>${esc(x.k)}</td><td>${chip(x.s)}</td></tr>`).join('')||'<tr><td colspan="4" class="meta">Nothing expired or due.</td></tr>'}</table></div>`;
+  h+=`<h2>Hours by member <small>${DY}</small></h2><div class="tw"><table><tr><th>Member</th><th class="n">Drill</th><th class="n">Team building</th><th class="n">Internal total</th><th class="n">External</th><th>Last drill</th><th>Last team building</th></tr>
+   ${P.map(p=>{const x=p.hours||{};return `<tr><td>${esc(p.name)}</td><td class="n">${hr(x.drill)}</td><td class="n">${hr(x.team_building)}</td><td class="n">${hr(x.internal)}</td><td class="n">${hr(x.external)}</td><td>${fd(x.last_drill)}</td><td>${fd(x.last_tb)}</td></tr>`}).join('')}</table></div>`;
+  const BM={};for(const r of d.by_month||[]){(BM[r.m]=BM[r.m]||{})[r.kind]=r}
+  h+=`<h2>By month <small>${DY}</small></h2><div class="tw"><table><tr><th>Month</th><th class="n">Drills</th><th class="n">Drill man-hours</th><th class="n">Team building</th><th class="n">TB man-hours</th><th class="n">Other sessions</th></tr>
+   ${Object.keys(BM).sort().map(m=>{const x=BM[m],o=Object.entries(x).filter(([k])=>!['drill','team_building'].includes(k)).reduce((a,[,v])=>a+v.sessions,0);return `<tr><td>${m}</td><td class="n">${x.drill?.sessions||''}</td><td class="n">${hr(x.drill?.manhours)}</td><td class="n">${x.team_building?.sessions||''}</td><td class="n">${hr(x.team_building?.manhours)}</td><td class="n">${o||''}</td></tr>`}).join('')||'<tr><td colspan="6" class="meta">No sessions this year.</td></tr>'}</table></div>`;
+  M.innerHTML=h;$('#yr').onchange=e=>{DY=+e.target.value;pageDash().catch(fail)};$('#vw').onchange=e=>{DV=e.target.value;pageDash().catch(fail)};
+}
+
+/* ---------- Reports ---------- */
+let RF=null;
+async function pageReports(){
+  const y=new Date().getFullYear();RF=RF||{from:`${y}-01-01`,to:`${y}-12-31`};
+  M.innerHTML=`<div class="tools"><label>From<input type="date" id="f" value="${RF.from}"></label><label>To<input type="date" id="t" value="${RF.to}"></label><button class="go" id="run">Run</button><button onclick="print()">Print</button></div><div id="out"><div class="empty">Loading…</div></div>`;
+  $('#run').onclick=()=>{RF={from:$('#f').value,to:$('#t').value};draw()};
+  async function draw(){const d=await rpc('training_report',{p_from:RF.from,p_to:RF.to}),o=$('#out');
+    const csv=(name,head,rows)=>{const t=[head,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()};
+    const M_=d.members||[],I=d.iso||[],S=d.sessions||[];
+    o.innerHTML=`<h2>Hours by member <small>${fd(RF.from)} to ${fd(RF.to)}</small> <button class="lnk" id="c1">Download CSV</button></h2>
+    <div class="tw"><table><tr><th>Member</th><th>Type</th><th class="n">Drill</th><th class="n">Team building</th><th class="n">Impromptu</th><th class="n">Internal courses</th><th class="n">External</th><th class="n">Total</th><th class="n">Sessions</th></tr>
+    ${M_.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.type||'')}</td><td class="n">${hr(m.drill)}</td><td class="n">${hr(m.team_building)}</td><td class="n">${hr(m.impromptu)}</td><td class="n">${hr(m.course)}</td><td class="n">${hr(m.external)}</td><td class="n"><b>${hr(m.total)}</b></td><td class="n">${m.sessions}</td></tr>`).join('')}</table></div>
+    <h2>ISO categories <button class="lnk" id="c2">Download CSV</button></h2><div class="tw"><table><tr><th>Category</th><th class="n">Sessions</th><th class="n">Man-hours</th></tr>${I.sort((a,b)=>b.manhours-a.manhours).map(i=>`<tr><td>${esc(i.cat)}</td><td class="n">${i.sessions}</td><td class="n">${hr(i.manhours)}</td></tr>`).join('')}</table></div>
+    <h2>Sessions <small>${S.length}</small> <button class="lnk" id="c3">Download CSV</button></h2><div class="tw"><table><tr><th>Date</th><th>Type</th><th>Title</th><th class="n">Hours</th><th class="n">Attended</th><th class="n">Man-hours</th><th>ISO</th><th>Instructor</th><th>Locked</th></tr>
+    ${S.map(s=>`<tr><td>${fd(s.date)}</td><td>${KIND[s.kind]||s.kind}</td><td style="white-space:normal">${esc(s.title)}</td><td class="n">${hr(s.hours)}</td><td class="n">${s.attended}</td><td class="n">${hr(s.manhours)}</td><td style="white-space:normal">${esc((s.iso||[]).join(', '))}</td><td>${esc(s.instructor||'')}</td><td>${s.locked?'Yes':'No'}</td></tr>`).join('')}</table></div>`;
+    $('#c1').onclick=()=>csv(`training-hours-${RF.from}-to-${RF.to}.csv`,['Member','Type','Drill','Team building','Impromptu','Internal courses','External','Total','Sessions'],M_.map(m=>[m.name,m.type,m.drill,m.team_building,m.impromptu,m.course,m.external,m.total,m.sessions]));
+    $('#c2').onclick=()=>csv(`training-iso-${RF.from}-to-${RF.to}.csv`,['Category','Sessions','Man-hours'],I.map(i=>[i.cat,i.sessions,i.manhours]));
+    $('#c3').onclick=()=>csv(`training-sessions-${RF.from}-to-${RF.to}.csv`,['Date','Type','Title','Hours','Attended','Man-hours','ISO','Instructor','OIC','Locked'],S.map(s=>[fd(s.date),KIND[s.kind]||s.kind,s.title,s.hours,s.attended,s.manhours,(s.iso||[]).join('; '),s.instructor,s.oic,s.locked?'Yes':'No']));
+  }
+  draw().catch(fail);
+}
+
+/* ---------- Settings ---------- */
+async function pageSettings(){
+  const A=await rpc('training_admin'),L=new Set(A.loggers.map(l=>l.id));
+  M.innerHTML=`<h2>Who can log sessions</h2><div class="box"><div class="meta" style="margin-bottom:8px">Officers, Charles, Fred and Jim can always log. Tick anyone else who should be able to log training.</div>
+   <div class="ppl" id="lg">${A.people.map(p=>`<label class="ck"><input type="checkbox" value="${p.id}" ${p.officer?'checked disabled':L.has(p.id)?'checked':''}> ${esc(p.name)}${p.officer?' <span class="meta">officer</span>':''}</label>`).join('')}</div></div>
+  <h2>Roles for requirements</h2><div class="box"><div class="meta" style="margin-bottom:8px">Requirements apply to career staff by EMS level and firefighter status.</div>
+   <div class="tw"><table><tr><th>Member</th><th>EMS level</th><th>Firefighter</th><th>Career staff</th><th></th></tr>
+   ${A.people.map(p=>`<tr data-id="${p.id}"><td>${esc(p.name)} <span class="meta">${esc(p.type||'')}</span></td><td><select class="r" style="min-width:120px">${['','EMT','AEMT','Paramedic','PHRN'].map(v=>`<option ${v===(p.role||'')?'selected':''}>${v}</option>`).join('')}</select></td>
+    <td><input type="checkbox" class="f" ${p.ff?'checked':''}></td><td><input type="checkbox" class="c" ${p.career?'checked':''}></td><td><button class="lnk sv hide">Save</button></td></tr>`).join('')}</table></div></div>
+  <h2>Requirements</h2><div class="tw"><table><tr><th>Requirement</th><th>Applies to</th><th>Renewal</th><th>Counts</th></tr>
+   ${A.requirements.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.scope==='career'?'Career staff':esc(r.scope)}${r.ff?', firefighters':''}${r.als?', Paramedic/PHRN':''}</td><td>${r.renew==='printed'?'Printed expiration':r.renew==='months'?'Every '+r.months+' months':r.renew==='refresher'?'Yearly refresher ('+r.months+' months)':'No renewal'}</td><td style="white-space:normal">${esc((r.items||[]).join(', '))}${(r.alt||[]).length?'; met via '+esc(r.alt.join(', ')):''}</td></tr>`).join('')}</table></div>
+  <div class="meta" style="margin-top:6px">To change a requirement, tell Fred; editing them here comes next.</div>`;
+  $('#lg').onchange=async e=>{const i=e.target;i.disabled=true;try{await rpc('training_logger_set',{p_member:i.value,p_on:i.checked});toast('Saved')}catch(x){i.checked=!i.checked;fail(x)}i.disabled=false};
+  M.querySelectorAll('tr[data-id]').forEach(tr=>{const sv=tr.querySelector('.sv');tr.onchange=()=>sv.classList.remove('hide');
+    sv.onclick=async()=>{sv.disabled=true;try{await rpc('training_person_set',{p_member:tr.dataset.id,p:{role:tr.querySelector('.r').value,ff:tr.querySelector('.f').checked,career:tr.querySelector('.c').checked}});sv.classList.add('hide');toast('Saved')}catch(x){fail(x)}sv.disabled=false}});
+}
+
+let started=false;
+async function start(s){if(!s){Connect.stop();M.innerHTML='<div class="empty">Sign in to BAFC Connect first, then open Training again.<br><br><button onclick="location.href=\'./\'">Go to sign in</button></div>';return}
+  Connect.start(sb);
+  try{const d=await rpc('training_me');ME={can_log:d.can_log,manage:d.manage}}catch(e){M.innerHTML=`<div class="empty">${esc(e.message)}</div>`;return}
+  addEventListener('hashchange',route);route()}
+sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){started=false;start(null);return}if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&!started){started=!!s;start(s)}});
+}
+</script>
+</body>
+</html>
