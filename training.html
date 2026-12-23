@@ -266,12 +266,68 @@ async function pageSettings(){
    <div class="tw"><table><tr><th>Member</th><th>EMS level</th><th>Firefighter</th><th>Career staff</th><th></th></tr>
    ${A.people.map(p=>`<tr data-id="${p.id}"><td>${esc(p.name)} <span class="meta">${esc(p.type||'')}</span></td><td><select class="r" style="min-width:120px">${['','EMT','AEMT','Paramedic','PHRN'].map(v=>`<option ${v===(p.role||'')?'selected':''}>${v}</option>`).join('')}</select></td>
     <td><input type="checkbox" class="f" ${p.ff?'checked':''}></td><td><input type="checkbox" class="c" ${p.career?'checked':''}></td><td><button class="lnk sv hide">Save</button></td></tr>`).join('')}</table></div></div>
-  <h2>Requirements</h2><div class="tw"><table><tr><th>Requirement</th><th>Applies to</th><th>Renewal</th><th>Counts</th></tr>
-   ${A.requirements.map(r=>`<tr><td>${esc(r.name)}</td><td>${r.scope==='career'?'Career staff':esc(r.scope)}${r.ff?', firefighters':''}${r.als?', Paramedic/PHRN':''}</td><td>${r.renew==='printed'?'Printed expiration':r.renew==='months'?'Every '+r.months+' months':r.renew==='refresher'?'Yearly refresher ('+r.months+' months)':'No renewal'}</td><td style="white-space:normal">${esc((r.items||[]).join(', '))}${(r.alt||[]).length?'; met via '+esc(r.alt.join(', ')):''}</td></tr>`).join('')}</table></div>
-  <div class="meta" style="margin-top:6px">To change a requirement, tell Fred; editing them here comes next.</div>`;
+  <h2>Requirements</h2><div id="reqs"><div class="empty">Loading…</div></div>
+  <h2>Training emails</h2><div id="mail"><div class="empty">Loading…</div></div>
+  <h2>Scan intake <small>last 30 days</small></h2><div id="intake"><div class="empty">Loading…</div></div>`;
   $('#lg').onchange=async e=>{const i=e.target;i.disabled=true;try{await rpc('training_logger_set',{p_member:i.value,p_on:i.checked});toast('Saved')}catch(x){i.checked=!i.checked;fail(x)}i.disabled=false};
   M.querySelectorAll('tr[data-id]').forEach(tr=>{const sv=tr.querySelector('.sv');tr.onchange=()=>sv.classList.remove('hide');
     sv.onclick=async()=>{sv.disabled=true;try{await rpc('training_person_set',{p_member:tr.dataset.id,p:{role:tr.querySelector('.r').value,ff:tr.querySelector('.f').checked,career:tr.querySelector('.c').checked}});sv.classList.add('hide');toast('Saved')}catch(x){fail(x)}sv.disabled=false}});
+  drawReqs().catch(fail);drawMail().catch(fail);drawIntake().catch(fail);
+}
+
+
+const RENEW={printed:'Printed expiration',months:'Every N months',refresher:'Yearly refresher (sessions count)',none:'No renewal'};
+let CAT=null;
+async function drawReqs(){
+  const [R,C]=await Promise.all([rpc('training_requirements_full'),CAT?Promise.resolve(CAT):rpc('training_catalog')]);CAT=C;
+  const nm=new Map(C.map(c=>[c.id,c.name])),names=ids=>(ids||[]).map(i=>nm.get(i)||'?').join(', ');
+  const el=$('#reqs');
+  el.innerHTML=`<div class="tw"><table><tr><th>Requirement</th><th>Applies to</th><th>Renewal</th><th>Counts</th>${R.can_edit?'<th></th>':''}</tr>
+   ${R.items.map(r=>`<tr${r.active?'':' class="meta"'}><td>${esc(r.name)}${r.active?'':' (off)'}</td><td>${r.scope==='career'?'Career staff':esc(r.scope)}${r.ff?', firefighters':''}${r.als?', Paramedic/PHRN':''}</td>
+   <td>${r.renew==='months'?'Every '+r.months+' months':r.renew==='refresher'?'Yearly refresher ('+r.months+' months)':RENEW[r.renew]}</td>
+   <td style="white-space:normal">${esc(names(r.catalog_ids))}${(r.alt_ids||[]).length?'; met via '+esc(names(r.alt_ids)):''}</td>${R.can_edit?`<td><button class="lnk" data-e="${r.id}">Edit</button></td>`:''}</tr>`).join('')}</table></div>
+   ${R.can_edit?'<div class="tools" style="margin-top:8px"><button id="radd">Add a requirement</button></div><div id="redit"></div>':'<div class="meta" style="margin-top:6px">Only Fred and Charles can change requirements.</div>'}`;
+  if(!R.can_edit)return;
+  const open=r=>{r=r||{name:'',catalog_ids:[],alt_ids:[],scope:'career',ff:false,als:false,renew:'printed',months:'',note:'',active:true};
+    const opts=sel=>C.map(c=>`<label class="ck"><input type="checkbox" value="${c.id}" ${sel.includes(c.id)?'checked':''}> ${esc(c.name)}</label>`).join('');
+    $('#redit').innerHTML=`<div class="box" style="margin-top:10px"><div class="g">
+     <label class="w">Name<input id="rn" value="${esc(r.name)}"></label>
+     <label>Applies to<select id="rs"><option value="career" ${r.scope==='career'?'selected':''}>Career staff</option><option value="volunteer" ${r.scope==='volunteer'?'selected':''}>Volunteers</option><option value="all" ${r.scope==='all'?'selected':''}>Everyone</option></select></label>
+     <label>Renewal<select id="rr">${Object.entries(RENEW).map(([k,v])=>`<option value="${k}" ${r.renew===k?'selected':''}>${v}</option>`).join('')}</select></label>
+     <label>Months (if not printed)<input type="number" id="rm" value="${r.months??''}" min="1" max="120"></label>
+     <label class="ck"><input type="checkbox" id="rf" ${r.ff?'checked':''}> Firefighters only</label>
+     <label class="ck"><input type="checkbox" id="ra" ${r.als?'checked':''}> Paramedic/PHRN only</label>
+     <label class="ck"><input type="checkbox" id="rac" ${r.active?'checked':''}> Active</label>
+     <div class="w"><label>Any of these counts</label><div class="ppl" id="rc" style="max-height:220px">${opts(r.catalog_ids||[])}</div></div>
+     <div class="w"><label>Also met by (shows "Met via")</label><div class="ppl" id="ralt" style="max-height:160px">${opts(r.alt_ids||[])}</div></div>
+     <label class="w">Note<input id="rno" value="${esc(r.note||'')}"></label></div>
+     <div class="tools" style="margin-top:10px"><button class="go" id="rsv">Save requirement</button><button id="rcx">Cancel</button></div></div>`;
+    $('#rcx').onclick=()=>$('#redit').innerHTML='';
+    $('#rsv').onclick=async()=>{const b=$('#rsv');b.disabled=true;try{
+      await rpc('training_requirement_save',{p:{id:r.id||null,name:$('#rn').value,scope:$('#rs').value,renew:$('#rr').value,months:$('#rm').value,ff:$('#rf').checked,als:$('#ra').checked,active:$('#rac').checked,note:$('#rno').value,
+        catalog_ids:[...$('#rc').querySelectorAll('input:checked')].map(i=>i.value),alt_ids:[...$('#ralt').querySelectorAll('input:checked')].map(i=>i.value)}});
+      toast('Requirement saved');drawReqs().catch(fail)}catch(e){fail(e);b.disabled=false;scrollTo(0,0)}};
+    $('#redit').scrollIntoView({behavior:'smooth'})};
+  $('#radd').onclick=()=>open();
+  el.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>open(R.items.find(x=>x.id===b.dataset.e)));
+}
+async function drawMail(){
+  const d=await rpc('training_email_get'),s=d.settings||{};
+  $('#mail').innerHTML=`<div class="box">
+   <div class="say ${s.weekly||s.members?'good':''}" style="margin-bottom:10px">${s.weekly?'Weekly email is ON.':'Weekly email is OFF.'} ${s.members?'Member reminders are ON.':'Member reminders are OFF.'}</div>
+   <div class="meta">Weekly review: Mondays about 0800 to ${esc((s.weekly_to||[]).join(', '))}. Member reminders: an email to the member 90, 60 and 30 days before a requirement is due (${d.reminders_next_30} due in the next 30 days).</div>
+   ${d.can_switch?`<label class="ck"><input type="checkbox" id="mw" ${s.weekly?'checked':''}> Send the weekly review</label><label class="ck"><input type="checkbox" id="mm" ${s.members?'checked':''}> Send member reminders</label>`:'<div class="meta">Only Fred or Charles can turn these on.</div>'}
+   <div class="tools" style="margin-top:8px"><button id="mt">Email me a test of the weekly review</button></div>
+   <details><summary>Preview the weekly review</summary><pre style="white-space:pre-wrap;font:14px/1.4 Barlow,sans-serif;background:var(--alt);padding:10px;border-radius:8px">${esc(d.preview)}</pre></details></div>`;
+  const sw=async()=>{if(!confirm('Change training email settings?')){drawMail();return}try{await rpc('training_email_set',{p_weekly:$('#mw').checked,p_members:$('#mm').checked});toast('Saved');drawMail()}catch(e){fail(e)}};
+  if($('#mw')){$('#mw').onchange=sw;$('#mm').onchange=sw}
+  $('#mt').onclick=async()=>{try{const n=await rpc('training_email_test');toast(n?'Test sent to your email':'No email on file for you')}catch(e){fail(e)}};
+}
+async function drawIntake(){
+  const L=await rpc('training_intake_log',{p_days:30}),O={filed:['g','Filed'],needs_review:['a','Needs review'],duplicate:['','Already on file'],not_a_cert:['','Not a certificate']};
+  $('#intake').innerHTML=`<div class="meta" style="margin-bottom:6px">Certificates scanned to Training Records\\Scan Inbox are read, filed to the member's folder and added here.</div>
+   <div class="tw"><table><tr><th>Processed</th><th>Scan</th><th>Member</th><th>Certification</th><th>Result</th><th>Note</th></tr>
+   ${L.map(i=>`<tr><td>${fdt(i.at)}</td><td>${esc(i.scanned)}</td><td>${esc(i.member||'')}</td><td>${esc(i.cert||'')}</td><td><span class="chip ${(O[i.outcome]||[''])[0]}">${(O[i.outcome]||['',i.outcome])[1]}</span></td><td style="white-space:normal">${esc(i.note||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="meta">No scans processed yet.</td></tr>'}</table></div>`;
 }
 
 let started=false;
