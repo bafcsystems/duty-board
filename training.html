@@ -38,6 +38,7 @@ button:disabled{opacity:.45;cursor:default}
 :is(button,input,select,textarea,summary,a):focus-visible{outline:3px solid #4a90e2;outline-offset:2px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:6px}
 .tile{background:var(--card);border-radius:10px;padding:10px 14px;box-shadow:0 1px 2px #0002;font-size:14px;color:var(--mute)}
+button.tile{border:0;padding:10px 14px;font:400 14px Barlow,sans-serif;color:var(--mute);width:100%;min-height:0}
 .tile b{display:block;font:700 32px/1.1 "Barlow Condensed",sans-serif;color:var(--ink)}.tile.r b{color:var(--red)}.tile.a b{color:var(--amb)}.tile.g b{color:var(--ok)}
 .box{background:var(--card);border-radius:10px;padding:14px;box-shadow:0 1px 2px #0002;margin-bottom:12px}
 .list{background:var(--card);border-radius:10px;overflow:hidden;box-shadow:0 1px 2px #0002}
@@ -86,13 +87,15 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearT
 const fd=v=>{if(!v)return '';const d=new Date(String(v).length===10?v+'T12:00:00':v);return d.toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'})};
 const fdt=v=>{if(!v)return '';const d=new Date(v);return fd(v)+' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})};
 const hr=v=>v==null||v===''?'':(Math.round(Number(v)*10)/10).toLocaleString();
+const DT=['drill','team_building','impromptu'];
+const LOGK=['drill','team_building','impromptu','driver','external','online'];
 const KIND={drill:'Drill',team_building:'Team building',impromptu:'Impromptu',course:'Internal course',driver:'Driver training',external:'External course',online:'Online course'};
 const ST={current:['g','Current'],'on file':['g','On file'],met:['g','Met'],'due soon':['a','Due soon'],rerun:['a','Rerun for employment'],expired:['r','Expired'],missing:['r','Missing'],'not required':['','Not required']};
 const chip=(s,due,via)=>{const x=ST[s]||['',s];return `<span class="chip ${x[0]}">${esc(x[1])}${due?' '+fd(due):''}${via?' via '+esc(via):''}</span>`};
 const rpc=async(f,a)=>{const {data,error}=await sb.rpc(f,a||{});if(error)throw new Error(error.message);return data};
 const fail=e=>{SAY.innerHTML=`<div class="say bad">${esc(e.message||e)}</div>`};
 let ME=null,ROSTER=null;
-const PAGES=[['me','My training',1],['log','Log a session',1],['sessions','Sessions',1],['dashboard','Dashboard',2],['reports','Reports',2],['settings','Settings',2]];
+const PAGES=[['me','My training',1],['log','Log a session',1],['sessions','Drills & team building',1],['dashboard','Dashboard',2],['reports','Reports',2],['settings','Settings',2]];
 function nav(cur){const lv=ME?.manage?2:1;$('#nav').innerHTML=PAGES.filter(p=>p[2]<=lv&&(p[0]!=='log'||ME?.can_log)).map(p=>`<button aria-current="${cur===p[0]?'page':'false'}" onclick="location.hash='${p[0]}'">${p[1]}</button>`).join('');$('#nav').classList.remove('hide')}
 function route(){SAY.innerHTML='';const h=location.hash.slice(1)||'me',[k,v]=h.split('=');nav(k);
   const go={me:()=>pageMe(v),log:()=>pageLog(v),sessions:pageSessions,session:()=>pageSession(v),dashboard:pageDash,reports:pageReports,settings:pageSettings}[k]||pageMe;
@@ -107,19 +110,24 @@ async function pageMe(who){
   const st=d.status||[],bad=st.filter(s=>['expired','missing'].includes(s.status)).length,soon=st.filter(s=>['due soon','rerun'].includes(s.status)).length;
   const y=new Date().getFullYear(),hy=(d.hours||[]).find(h=>h.year===y)||{};
   let h=pick+`<h2>${esc(d.member.name)} <small>${esc(role)}${d.member.career?' · career':''}</small></h2>
-  <div class="tiles"><div class="tile ${bad?'r':'g'}"><b>${bad}</b>Expired or missing</div><div class="tile ${soon?'a':''}"><b>${soon}</b>Due soon or rerun</div>
+  <div class="tiles"><button class="tile ${bad?'r':'g'}" data-f="bad" style="text-align:left;cursor:pointer"><b>${bad}</b>Expired or missing</button><button class="tile ${soon?'a':''}" data-f="soon" style="text-align:left;cursor:pointer"><b>${soon}</b>Due soon or rerun</button>
   <div class="tile"><b>${hr(hy.drill)||0}</b>Drill hours ${y}</div><div class="tile"><b>${hr(hy.team_building)||0}</b>Team building hours ${y}</div><div class="tile"><b>${hr((hy.internal||0)+(hy.external||0))||0}</b>All training hours ${y}</div></div>`;
-  h+='<h2>Required certifications <small>SOP 2110 / SOP 1400</small></h2>'+(st.length?`<div class="list">${st.map(s=>`<div class="row"><div class="nm">${esc(s.name)}${s.last_date&&s.status!=='not required'?` <span class="meta">last ${fd(s.last_date)}</span>`:''}</div><div>${chip(s.status,s.due,s.via)}</div></div>`).join('')}</div>`:'<div class="box meta">No requirements are set for this member yet.</div>');
+  h+='<h2>Required certifications <small id="rqf">SOP 2110 / SOP 1400</small></h2>'+(st.length?`<div class="list" id="rq">${st.map(s=>`<div class="row" data-s="${esc(s.status)}"><div class="nm">${esc(s.name)}${s.last_date&&s.status!=='not required'?` <span class="meta">last ${fd(s.last_date)}</span>`:''}</div><div>${chip(s.status,s.due,s.via)}</div></div>`).join('')}</div>`:'<div class="box meta">No requirements are set for this member yet.</div>');
   h+=`<h2>Training hours by year</h2><div class="tw"><table><tr><th>Year</th><th class="n">Drill</th><th class="n">Team building</th><th class="n">Internal</th><th class="n">External</th><th class="n">Sessions</th></tr>${(d.hours||[]).map(x=>`<tr><td>${x.year}</td><td class="n">${hr(x.drill)}</td><td class="n">${hr(x.team_building)}</td><td class="n">${hr(x.internal)}</td><td class="n">${hr(x.external)}</td><td class="n">${x.sessions}</td></tr>`).join('')||'<tr><td colspan="6" class="meta">No sessions recorded.</td></tr>'}</table></div>`;
-  const C=(d.certs||[]).filter(c=>!c.training&&!c.superseded),T=(d.certs||[]).filter(c=>c.training),S=(d.certs||[]).filter(c=>!c.training&&c.superseded);
+  const C=(d.certs||[]).filter(c=>!c.superseded).sort((a,b)=>String(a.catalog||a.title).localeCompare(String(b.catalog||b.title))||String(b.issued||'').localeCompare(String(a.issued||''))),S=(d.certs||[]).filter(c=>c.superseded);
   const crow=c=>`<tr><td>${esc(c.catalog||c.title)}${c.detail?`<div class="meta">${esc(c.detail)}</div>`:''}</td><td>${fd(c.issued)}</td><td>${fd(c.expires)}</td><td>${esc(c.source)}${c.rerun?' <span class="chip a">volunteer purpose</span>':''}</td>${d.manage?`<td class="meta" style="white-space:normal;max-width:340px">${esc(c.doc||'')}</td>`:''}</tr>`;
   const head=`<tr><th>Certification</th><th>Issued</th><th>Expires</th><th>Source</th>${d.manage?'<th>File (Training Records)</th>':''}</tr>`;
   h+=`<h2>Certificates on file <small>${C.length}</small></h2><div class="tw"><table>${head}${C.map(crow).join('')}</table></div>`;
   if(S.length)h+=`<details style="margin-top:8px"><summary>Older copies (${S.length})</summary><div class="tw"><table>${head}${S.map(crow).join('')}</table></div></details>`;
-  if(T.length)h+=`<details style="margin-top:8px"><summary>Course and con ed certificates (${T.length})</summary><div class="tw"><table>${head}${T.map(crow).join('')}</table></div></details>`;
-  const SS=d.sessions||[];
-  h+=`<h2>Sessions <small>${SS.length}</small></h2><div class="list">${SS.slice(0,60).map(s=>`<div class="row click" onclick="location.hash='session=${s.id}'"><div><div class="nm">${esc(s.title)}</div><div class="meta">${fd(s.date)} · ${KIND[s.kind]||s.kind}${s.topic?' · '+esc(s.topic):''}</div></div><div>${hr(s.hours)} hrs ${s.status!=='attended'?'<span class="chip a">'+esc(s.status)+'</span>':''}</div></div>`).join('')||'<div class="empty">No sessions yet.</div>'}</div>${SS.length>60?'<div class="meta" style="margin-top:6px">Showing the latest 60. Reports have the full list.</div>':''}`;
+  const ALL=d.sessions||[],SS=ALL.filter(s=>DT.includes(s.kind)),CL=ALL.filter(s=>!DT.includes(s.kind));
+  const srow=s=>`<div class="row click" onclick="location.hash='session=${s.id}'"><div><div class="nm">${esc(s.title)}</div><div class="meta">${fd(s.date)} · ${KIND[s.kind]||s.kind}${s.topic?' · '+esc(s.topic):''}</div></div><div>${hr(s.hours)} hrs ${s.status!=='attended'?'<span class="chip a">'+esc(s.status)+'</span>':''}</div></div>`;
+  h+=`<h2>Drills and team building attended <small>${SS.length}</small></h2><div class="list">${SS.slice(0,60).map(s=>`<div class="row click" onclick="location.hash='session=${s.id}'"><div><div class="nm">${esc(s.title)}</div><div class="meta">${fd(s.date)} · ${KIND[s.kind]||s.kind}${s.topic?' · '+esc(s.topic):''}</div></div><div>${hr(s.hours)} hrs ${s.status!=='attended'?'<span class="chip a">'+esc(s.status)+'</span>':''}</div></div>`).join('')||'<div class="empty">No sessions yet.</div>'}</div>${SS.length>60?'<div class="meta" style="margin-top:6px">Showing the latest 60. Reports have the full list.</div>':''}`;
+  if(CL.length)h+=`<details style="margin-top:12px"><summary>Classes and courses (driver, external, online) (${CL.length})</summary><div class="list">${CL.slice(0,100).map(srow).join('')}</div></details>`;
   M.innerHTML=h;const w=$('#who');if(w)w.onchange=()=>location.hash='me='+w.value;
+  let cur='';M.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{cur=cur===b.dataset.f?'':b.dataset.f;const keep=cur==='bad'?['expired','missing']:cur==='soon'?['due soon','rerun']:null;
+    $('#rq')?.querySelectorAll('.row').forEach(r=>r.classList.toggle('hide',!!keep&&!keep.includes(r.dataset.s)));
+    $('#rqf').textContent=keep?'showing '+(cur==='bad'?'expired or missing':'due soon or rerun')+' only · click the tile again to show all':'SOP 2110 / SOP 1400';
+    M.querySelectorAll('[data-f]').forEach(x=>x.style.outline=x.dataset.f===cur?'3px solid var(--bar)':'');$('#rq')?.scrollIntoView({behavior:'smooth',block:'start'})});
 }
 
 /* ---------- Log or edit a session ---------- */
@@ -134,7 +142,7 @@ async function pageLog(id){
   const P=ROSTER.members.slice().sort((a,b)=>(b.on_duty-a.on_duty)||a.name.localeCompare(b.name));
   M.innerHTML=`<h2>${id?'Edit session':'Log a session'}</h2>
   <div class="box"><div class="g">
-   <div class="w"><label>Type</label><div class="seg" id="kind">${Object.entries(KIND).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${s.kind===k}">${v}</button>`).join('')}</div></div>
+   <div class="w"><label>Type</label><div class="seg" id="kind">${Object.entries(KIND).filter(([k])=>LOGK.includes(k)||k===s.kind).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${s.kind===k}">${v}</button>`).join('')}</div></div>
    <label class="w">Title<input id="title" value="${esc(s.title)}" placeholder="e.g. Ladder ops: ground ladder throws"></label>
    <label class="w">Topic or objective<input id="topic" value="${esc(s.topic||'')}" placeholder="What was covered"></label>
    <label>Date and start time<input type="datetime-local" id="when" value="${loc(s.starts_at)}"></label>
@@ -172,11 +180,11 @@ async function pageLog(id){
 let SF={year:new Date().getFullYear(),kind:''};
 async function pageSessions(){
   const L=await rpc('training_sessions',{p_from:`${SF.year}-01-01`,p_to:`${SF.year}-12-31`});
-  const R=L.filter(s=>!SF.kind||s.kind===SF.kind),y0=new Date().getFullYear();
+  const R=L.filter(s=>DT.includes(s.kind)&&(!SF.kind||s.kind===SF.kind)),y0=new Date().getFullYear();
   M.innerHTML=`<div class="tools"><label>Year<select id="yr">${[y0,y0-1,y0-2,y0-3].map(y=>`<option ${y===SF.year?'selected':''}>${y}</option>`).join('')}</select></label>
-  <label>Type<select id="kd"><option value="">All types</option>${Object.entries(KIND).map(([k,v])=>`<option value="${k}" ${SF.kind===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label>Type<select id="kd"><option value="">Drills, team building and impromptu</option>${Object.entries(KIND).filter(([k])=>DT.includes(k)).map(([k,v])=>`<option value="${k}" ${SF.kind===k?'selected':''}>${v}</option>`).join('')}</select></label>
   ${ME.can_log?'<button class="go" onclick="location.hash=\'log\'">Log a session</button>':''}</div>
-  <h2>Sessions <small>${R.length}${ME.manage?'':' you logged, ran or attended'}</small></h2>
+  <h2>Drills and team building <small>${R.length}${ME.manage?'':' you logged, ran or attended'} · classes and courses are in Reports and each member's record</small></h2>
   <div class="list">${R.map(s=>`<div class="row click" onclick="location.hash='session=${s.id}'"><div><div class="nm">${esc(s.title)}</div><div class="meta">${fdt(s.date)} · ${KIND[s.kind]||s.kind}${s.instructor?' · '+esc(s.instructor):''}${s.source==='eso'?' · from ESO':''}</div></div>
    <div>${s.attended} attended · ${hr(s.hours)} hrs ${s.locked?'<span class="chip">Locked</span>':'<span class="chip a">Open</span>'}</div></div>`).join('')||'<div class="empty">No sessions for this filter.</div>'}</div>`;
   $('#yr').onchange=e=>{SF.year=+e.target.value;pageSessions().catch(fail)};$('#kd').onchange=e=>{SF.kind=e.target.value;pageSessions().catch(fail)};
@@ -210,19 +218,21 @@ async function pageDash(){
   const d=await rpc('training_dashboard',{p_year:DY}),t=d.totals||{},R=d.requirements||[],y0=new Date().getFullYear();
   const P=d.people.filter(p=>DV==='all'||(DV==='career'?p.career:!p.career));
   let exp=0,soon=0;const due=[];
-  for(const p of d.people)for(const [k,v] of Object.entries(p.status||{})){if(['expired','missing'].includes(v.s))exp++;if(['due soon','rerun'].includes(v.s))soon++;
-    if(['expired','due soon'].includes(v.s)&&v.due)due.push({n:p.name,k,s:v.s,due:v.due})}
+  const BAD=[],SOON=[];
+  for(const p of P)for(const [k,v] of Object.entries(p.status||{})){const it={id:p.id,n:p.name,k,s:v.s,due:v.due,via:v.via};
+    if(['expired','missing'].includes(v.s)){exp++;BAD.push(it)}if(['due soon','rerun'].includes(v.s)){soon++;SOON.push(it)}
+    if(['expired','due soon'].includes(v.s)&&v.due)due.push(it)}
   due.sort((a,b)=>a.due.localeCompare(b.due));
   const short=n=>n.replace('PA EMT or Paramedic','PA cert').replace('PA Child Abuse Check','Child abuse').replace('PA Driving History','Driving hist.').replace('Hazmat Operations','Hazmat Ops').replace('Driver license','License');
   let h=`<div class="tools"><label>Year<select id="yr">${[y0,y0-1,y0-2,y0-3].map(y=>`<option ${y===DY?'selected':''}>${y}</option>`).join('')}</select></label>
    <label>Show<select id="vw"><option value="career" ${DV==='career'?'selected':''}>Career staff</option><option value="vol" ${DV==='vol'?'selected':''}>Volunteers</option><option value="all" ${DV==='all'?'selected':''}>Everyone</option></select></label>
    <button onclick="print()">Print</button></div>
   <div class="tiles">
-   <div class="tile r"><b>${exp}</b>Expired or missing (all requirements)</div><div class="tile a"><b>${soon}</b>Due within 90 days or rerun</div>
+   <button class="tile r" data-d="bad" style="text-align:left;cursor:pointer"><b>${exp}</b>Expired or missing · click for list</button><button class="tile a" data-d="soon" style="text-align:left;cursor:pointer"><b>${soon}</b>Due within 90 days or rerun · click for list</button>
    <div class="tile"><b>${t.drill_sessions||0}</b>Drills in ${DY}</div><div class="tile"><b>${hr(t.drill_manhours)||0}</b>Drill man-hours</div>
    <div class="tile"><b>${t.tb_sessions||0}</b>Team building sessions</div><div class="tile"><b>${hr(t.tb_manhours)||0}</b>Team building man-hours</div>
    <div class="tile"><b>${hr(t.internal_hours)||0}</b>Internal training hours</div><div class="tile"><b>${hr(t.external_hours)||0}</b>External course hours</div>
-   <div class="tile ${t.unlocked?'a':''}"><b>${t.unlocked||0}</b>Sessions waiting for final lock</div></div>`;
+   <div class="tile ${t.unlocked?'a':''}"><b>${t.unlocked||0}</b>Sessions waiting for final lock</div></div><div id="dl"></div>`;
   h+=`<h2>Certification status <small>${P.length} people · click a name for detail</small></h2><div class="tw"><table class="grid"><tr><th>Member</th>${R.map(r=>`<th>${esc(short(r))}</th>`).join('')}</tr>
    ${P.map(p=>`<tr><td class="nmc"><button class="lnk" onclick="location.hash='me=${p.id}'">${esc(p.name)}</button></td>${R.map(r=>{const v=(p.status||{})[r];if(!v)return '<td class="meta">-</td>';const x=ST[v.s]||['',v.s];return `<td><span class="chip ${x[0]}" title="${esc(v.s)}${v.due?' '+fd(v.due):''}${v.via?' via '+esc(v.via):''}">${v.s==='not required'?'n/a':v.due?fd(v.due).slice(0,6)+fd(v.due).slice(8):esc(x[1])}</span></td>`}).join('')}</tr>`).join('')}</table></div>
    <div class="meta" style="margin-top:4px">Green current or on file · amber due within 90 days or rerun · red expired or missing. Dates are expiration or renewal due dates.</div>`;
@@ -232,15 +242,39 @@ async function pageDash(){
   const BM={};for(const r of d.by_month||[]){(BM[r.m]=BM[r.m]||{})[r.kind]=r}
   h+=`<h2>By month <small>${DY}</small></h2><div class="tw"><table><tr><th>Month</th><th class="n">Drills</th><th class="n">Drill man-hours</th><th class="n">Team building</th><th class="n">TB man-hours</th><th class="n">Other sessions</th></tr>
    ${Object.keys(BM).sort().map(m=>{const x=BM[m],o=Object.entries(x).filter(([k])=>!['drill','team_building'].includes(k)).reduce((a,[,v])=>a+v.sessions,0);return `<tr><td>${m}</td><td class="n">${x.drill?.sessions||''}</td><td class="n">${hr(x.drill?.manhours)}</td><td class="n">${x.team_building?.sessions||''}</td><td class="n">${hr(x.team_building?.manhours)}</td><td class="n">${o||''}</td></tr>`}).join('')||'<tr><td colspan="6" class="meta">No sessions this year.</td></tr>'}</table></div>`;
-  M.innerHTML=h;$('#yr').onchange=e=>{DY=+e.target.value;pageDash().catch(fail)};$('#vw').onchange=e=>{DV=e.target.value;pageDash().catch(fail)};
+  M.innerHTML=h;$('#yr').onchange=e=>{DY=+e.target.value;pageDash().catch(fail)};
+  let dcur='';M.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{dcur=dcur===b.dataset.d?'':b.dataset.d;M.querySelectorAll('[data-d]').forEach(x=>x.style.outline=x.dataset.d===dcur?'3px solid var(--bar)':'');
+    if(!dcur){$('#dl').innerHTML='';return}
+    const L=(dcur==='bad'?BAD:SOON).slice().sort((a,b)=>a.n.localeCompare(b.n)||a.k.localeCompare(b.k)),ppl=new Set(L.map(x=>x.n)).size;
+    $('#dl').innerHTML=`<h2>${dcur==='bad'?'Expired or missing':'Due within 90 days or rerun'} <small>${L.length} items · ${ppl} people</small> <button class="lnk" id="dlc">Download CSV</button></h2>
+     <div class="tw"><table><tr><th>Member</th><th>Requirement</th><th>Status</th><th>Due</th></tr>${L.map(x=>`<tr><td><button class="lnk" onclick="location.hash='me=${x.id}'">${esc(x.n)}</button></td><td>${esc(x.k)}</td><td>${chip(x.s,null,x.via)}</td><td>${fd(x.due)}</td></tr>`).join('')}</table></div>`;
+    $('#dlc').onclick=()=>{const t=[['Member','Requirement','Status','Due'],...L.map(x=>[x.n,x.k,x.s,fd(x.due)])].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=`training-${dcur==='bad'?'expired-missing':'due-soon'}.csv`;a.click()};
+    $('#dl').scrollIntoView({behavior:'smooth',block:'start'})});$('#vw').onchange=e=>{DV=e.target.value;pageDash().catch(fail)};
 }
 
 /* ---------- Reports ---------- */
 let RF=null;
 async function pageReports(){
   const y=new Date().getFullYear();RF=RF||{from:`${y}-01-01`,to:`${y}-12-31`};
-  M.innerHTML=`<div class="tools"><label>From<input type="date" id="f" value="${RF.from}"></label><label>To<input type="date" id="t" value="${RF.to}"></label><button class="go" id="run">Run</button><button onclick="print()">Print</button></div><div id="out"><div class="empty">Loading…</div></div>`;
+  M.innerHTML=`<h2>Expiring and expired certifications</h2>
+  <div class="tools"><label>Show<select id="xw"><option value="0">Expired only</option><option value="30">Expired + due in 30 days</option><option value="60">Expired + due in 60 days</option><option value="90" selected>Expired + due in 90 days</option><option value="180">Expired + due in 180 days</option><option value="365">Expired + due in 12 months</option></select></label>
+   <label>Who<select id="xp"><option value="career">Career staff</option><option value="vol">Volunteers</option><option value="all">Everyone</option></select></label>
+   <label class="ck" style="min-width:0"><input type="checkbox" id="xm"> Include missing</label><button class="go" id="xr">Run</button></div><div id="xout"></div>
+  <h2 style="margin-top:28px">Training hours and sessions</h2>
+  <div class="tools"><label>From<input type="date" id="f" value="${RF.from}"></label><label>To<input type="date" id="t" value="${RF.to}"></label><button class="go" id="run">Run</button><button onclick="print()">Print</button></div><div id="out"><div class="empty">Loading…</div></div>`;
   $('#run').onclick=()=>{RF={from:$('#f').value,to:$('#t').value};draw()};
+  async function xdraw(){const d=await rpc('training_dashboard',{p_year:new Date().getFullYear()}),days=+$('#xw').value,who=$('#xp').value,miss=$('#xm').checked;
+    const lim=new Date();lim.setDate(lim.getDate()+days);const L=lim.toISOString().slice(0,10),today=new Date().toISOString().slice(0,10);const rows=[];
+    for(const p of d.people){if(who==='career'&&!p.career||who==='vol'&&p.career)continue;
+      for(const [k,v] of Object.entries(p.status||{})){
+        if(v.s==='expired'||(v.due&&v.due>=today&&v.due<=L&&['due soon','current'].includes(v.s))||(miss&&['missing','rerun'].includes(v.s)))rows.push({id:p.id,n:p.name,k,s:v.s,due:v.due,days:v.due?Math.round((new Date(v.due)-new Date(today))/864e5):null})}}
+    rows.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.n.localeCompare(b.n));
+    const ex=rows.filter(r=>r.s==='expired').length;
+    $('#xout').innerHTML=`<div class="tiles"><div class="tile r"><b>${ex}</b>Expired</div><div class="tile a"><b>${rows.filter(r=>r.due&&r.due>=today).length}</b>Due by ${fd(L)}</div>${miss?`<div class="tile r"><b>${rows.filter(r=>!r.due).length}</b>Missing or rerun</div>`:''}<div class="tile"><b>${new Set(rows.map(r=>r.n)).size}</b>People</div></div>
+     <div class="tools"><button class="lnk" id="xc">Download CSV</button></div>
+     <div class="tw"><table><tr><th>Due</th><th class="n">Days</th><th>Member</th><th>Requirement</th><th>Status</th></tr>${rows.map(r=>`<tr><td>${fd(r.due)}</td><td class="n">${r.days??''}</td><td><button class="lnk" onclick="location.hash='me=${r.id}'">${esc(r.n)}</button></td><td>${esc(r.k)}</td><td>${chip(r.s==='current'?'due soon':r.s)}</td></tr>`).join('')||'<tr><td colspan="5" class="meta">Nothing in this window.</td></tr>'}</table></div>`;
+    $('#xc').onclick=()=>{const t=[['Due','Days','Member','Requirement','Status'],...rows.map(r=>[fd(r.due),r.days,r.n,r.k,r.s])].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=`training-expiring-${today}.csv`;a.click()};}
+  $('#xr').onclick=()=>xdraw().catch(fail);xdraw().catch(fail);
   async function draw(){const d=await rpc('training_report',{p_from:RF.from,p_to:RF.to}),o=$('#out');
     const csv=(name,head,rows)=>{const t=[head,...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=name;a.click()};
     const M_=d.members||[],I=d.iso||[],S=d.sessions||[];
