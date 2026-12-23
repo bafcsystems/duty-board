@@ -69,7 +69,7 @@ function draw(){if(!data)return;hello();
   const t=x=>{const n=x.key==='msgs'?unread:x.badge;const big=x.key==='home';
     return `<a class="t${big?' big':''}" href="${esc(x.url)}">${ic(x.icon)}<span>${esc(x.name)}${big?'<small>Who is on duty now and next</small>':''}</span>${n?`<i aria-label="${n} need attention">${n>99?'99+':n}</i>`:x.beta?'<em>Beta</em>':''}</a>`};
   let h=M.map(t).join('');
-  if(M.some(x=>x.key==='msgs'))h+=t({key:'alerts',name:'My alerts',icon:'bell',url:'./#my-alerts'});
+  if(M.some(x=>x.key==='msgs'))h+=t({key:'alerts',name:'My alerts',icon:'user',url:'./#my-alerts'});
   $('#grid').innerHTML=h||'<div class="msg">No features are turned on for you yet. Ask Fred or Charles.</div>';
   $('#who').textContent=data.name?`Signed in as ${data.name}`:'';$('#out').hidden=false}
 async function badges(){if(!data?.modules.some(m=>m.key==='msgs'))return;const seen=+(localStorage.getItem('bafcMsgSeen:'+data.id)||0);
