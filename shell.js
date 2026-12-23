@@ -90,7 +90,7 @@ function draw(){if(!H||!data)return;const b=document.body,{m,p}=where(),r=isRail
   const h=`<div class="cxq"><strong>BAFC Connect</strong><span class="cxt">${TAG}</span></div><a href="${esc(HOME())}" title="Home">${ic('apps')}<span>Home</span></a>`+M.filter(x=>x.grp!=='end').map(it).join('')+(end?`<div class="cxe">${end}</div>`:'');
   if(N._h!==h){const st=N.scrollTop;N.innerHTML=N._h=h;N.scrollTop=st}
   // phone: bottom bar with the 4 most used, the rest under More (Fred 12/23)
-  const bar=['home','calls','msgs','map'].map(k=>M.find(x=>x.key===k)).filter(Boolean);for(const x of M)if(bar.length<4&&!bar.includes(x))bar.push(x);
+  const bar=['home','msgs','calls','map'].map(k=>M.find(x=>x.key===k)).filter(Boolean);for(const x of M)if(bar.length<4&&!bar.includes(x))bar.push(x);
   const rest=M.filter(x=>!bar.includes(x)),inRest=m&&!bar.includes(m);
   const bh=bar.map(x=>`<a href="${esc(abs(x.url).href)}"${x===m?' class="on" aria-current="page"':''}>${ic(x.icon)}<span>${esc(x.name)}</span>${badge(x)}</a>`).join('')
     +`<button type="button" id="cxMo"${more||inRest?' class="on"':''} aria-expanded="${more}">${ic('dots')}<span>More</span></button>`;
