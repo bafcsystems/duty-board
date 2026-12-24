@@ -78,6 +78,8 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="shell.js?v=20261215a"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script>
 {
 const sb=window.supabase.createClient('https://svdbmigojyttlqftuvxb.supabase.co','sb_publishable_skgMY3FbCCt5E_hN-ZzM6Q_q9dirLU5',{auth:{persistSession:true,autoRefreshToken:true,lock:async(n,t,fn)=>{if(!navigator.locks)return fn();const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3000);try{return await navigator.locks.request(n,{signal:ac.signal},async()=>{clearTimeout(tm);return await fn()})}catch(e){if(e&&e.name==='AbortError')return fn();throw e}}}});
@@ -109,7 +111,7 @@ async function pageMe(who){
   const role=[d.member.role,d.member.ff?'FF':''].filter(Boolean).join('/')||'role not set';
   const st=d.status||[],bad=st.filter(s=>['expired','missing'].includes(s.status)).length,soon=st.filter(s=>['due soon','rerun'].includes(s.status)).length;
   const y=new Date().getFullYear(),hy=(d.hours||[]).find(h=>h.year===y)||{};
-  let h=pick+`<h2>${esc(d.member.name)} <small>${esc(role)}${d.member.career?' · career':''}</small></h2>
+  let h=pick+`<div class="tools" style="justify-content:space-between;align-items:center"><h2 style="margin:0">${esc(d.member.name)} <small>${esc(role)}${d.member.career?' · career':''}</small></h2><button id="tx">Download transcript (PDF)</button></div>
   <div class="tiles"><button class="tile ${bad?'r':'g'}" data-f="bad" style="text-align:left;cursor:pointer"><b>${bad}</b>Expired or missing</button><button class="tile ${soon?'a':''}" data-f="soon" style="text-align:left;cursor:pointer"><b>${soon}</b>Due soon or rerun</button>
   <div class="tile"><b>${hr(hy.drill)||0}</b>Drill hours ${y}</div><div class="tile"><b>${hr(hy.team_building)||0}</b>Team building hours ${y}</div><div class="tile"><b>${hr((hy.internal||0)+(hy.external||0))||0}</b>All training hours ${y}</div></div>`;
   h+='<h2>Required certifications <small id="rqf">SOP 2110 / SOP 1400</small></h2>'+(st.length?`<div class="list" id="rq">${st.map(s=>`<div class="row" data-s="${esc(s.status)}"><div class="nm">${esc(s.name)}${s.last_date&&s.status!=='not required'?` <span class="meta">last ${fd(s.last_date)}</span>`:''}</div><div>${chip(s.status,s.due,s.via)}</div></div>`).join('')}</div>`:'<div class="box meta">No requirements are set for this member yet.</div>');
@@ -124,6 +126,7 @@ async function pageMe(who){
   h+=`<h2>Drills and team building attended <small>${SS.length}</small></h2><div class="list">${SS.slice(0,60).map(s=>`<div class="row click" onclick="location.hash='session=${s.id}'"><div><div class="nm">${esc(s.title)}</div><div class="meta">${fd(s.date)} · ${KIND[s.kind]||s.kind}${s.topic?' · '+esc(s.topic):''}</div></div><div>${hr(s.hours)} hrs ${s.status!=='attended'?'<span class="chip a">'+esc(s.status)+'</span>':''}</div></div>`).join('')||'<div class="empty">No sessions yet.</div>'}</div>${SS.length>60?'<div class="meta" style="margin-top:6px">Showing the latest 60. Reports have the full list.</div>':''}`;
   if(CL.length)h+=`<details style="margin-top:12px"><summary>Classes and courses (driver, external, online) (${CL.length})</summary><div class="list">${CL.slice(0,100).map(srow).join('')}</div></details>`;
   M.innerHTML=h;const w=$('#who');if(w)w.onchange=()=>location.hash='me='+w.value;
+  $('#tx').onclick=async()=>{const b=$('#tx');b.disabled=true;try{await transcript(who||null)}catch(e){fail(e)}b.disabled=false};
   let cur='';M.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{cur=cur===b.dataset.f?'':b.dataset.f;const keep=cur==='bad'?['expired','missing']:cur==='soon'?['due soon','rerun']:null;
     $('#rq')?.querySelectorAll('.row').forEach(r=>r.classList.toggle('hide',!!keep&&!keep.includes(r.dataset.s)));
     $('#rqf').textContent=keep?'showing '+(cur==='bad'?'expired or missing':'due soon or rerun')+' only · click the tile again to show all':'SOP 2110 / SOP 1400';
@@ -362,6 +365,43 @@ async function drawIntake(){
   $('#intake').innerHTML=`<div class="meta" style="margin-bottom:6px">Certificates scanned to Training Records\\Scan Inbox are read, filed to the member's folder and added here.</div>
    <div class="tw"><table><tr><th>Processed</th><th>Scan</th><th>Member</th><th>Certification</th><th>Result</th><th>Note</th></tr>
    ${L.map(i=>`<tr><td>${fdt(i.at)}</td><td>${esc(i.scanned)}</td><td>${esc(i.member||'')}</td><td>${esc(i.cert||'')}</td><td><span class="chip ${(O[i.outcome]||[''])[0]}">${(O[i.outcome]||['',i.outcome])[1]}</span></td><td style="white-space:normal">${esc(i.note||'')}</td></tr>`).join('')||'<tr><td colspan="6" class="meta">No scans processed yet.</td></tr>'}</table></div>`;
+}
+
+
+/* ---------- Transcript PDF (sql/73): certificates BAFC holds a copy of, plus what is not on file ---------- */
+async function transcript(member){
+  const t=await rpc('training_transcript',member?{p_member:member}:{});
+  if(!window.jspdf)throw new Error('The PDF tool did not load. Check your connection and try again.');
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),W=doc.internal.pageSize.getWidth(),m=t.member||{};
+  const role=[m.role,m.ff?'FF':''].filter(Boolean).join('/'),cap=s=>String(s||'').replace(/^./,c=>c.toUpperCase());
+  doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Bryn Athyn Fire Company',40,50);
+  doc.setFontSize(12);doc.text('Training record transcript: certificates on file',40,68);
+  doc.setFont('helvetica','normal');doc.setFontSize(10.5);
+  doc.text(`${m.name||''}${role?'  ·  '+role:''}${m.type?'  ·  '+m.type:''}`,40,88);
+  doc.text(`As of ${fd(t.as_of)}`,W-40,88,{align:'right'});
+  doc.setDrawColor(178,34,34);doc.setLineWidth(1.5);doc.line(40,96,W-40,96);
+  const C=t.certs||[];
+  doc.autoTable({startY:108,head:[['Certification','Issued','Expires','Status']],
+    body:C.length?C.map(c=>[c.name+(c.detail?'\n'+c.detail:''),fd(c.issued),fd(c.expires),cap(c.status)]):[['No certificate copies on file','','','']],
+    styles:{font:'helvetica',fontSize:9.5,cellPadding:4},headStyles:{fillColor:[27,32,38]},columnStyles:{0:{cellWidth:260}},margin:{left:40,right:40},
+    didParseCell:x=>{if(x.section==='body'&&x.column.index===3){const v=String(x.cell.raw).toLowerCase();if(v==='expired')x.cell.styles.textColor=[150,27,27];else if(v==='expires soon')x.cell.styles.textColor=[138,82,0]}}});
+  let y=doc.lastAutoTable.finalY+22;
+  const N=t.not_on_file||[];
+  if(N.length){doc.setFont('helvetica','bold');doc.setFontSize(11.5);doc.text('Required but not current on file',40,y);
+    doc.autoTable({startY:y+8,head:[['Requirement','Status','Due']],body:N.map(n=>[n.name,n.status==='rerun'?'Rerun for employment':cap(n.status),fd(n.due)]),
+      styles:{font:'helvetica',fontSize:9.5,cellPadding:4},headStyles:{fillColor:[178,34,34]},margin:{left:40,right:40}});
+    y=doc.lastAutoTable.finalY+22}
+  if(y>660){doc.addPage();y=50}
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('To add or update a certificate',40,y);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  const how=[`Email a clear copy (PDF or photo) to ${t.email||'certifications@brynathynfire.org'}. Put your name and the certification in the subject line.`,
+    'Or scan it on the station copier to the Training Scan Inbox, or give a copy to Charles.',
+    'Send both sides of cards. Black out any license number or date of birth you do not want on file.'];
+  how.forEach(l=>{const L=doc.splitTextToSize('•  '+l,W-80);doc.text(L,40,y+=16);y+=(L.length-1)*12});
+  y+=22;doc.setFontSize(8.5);doc.setTextColor(90);
+  doc.text(doc.splitTextToSize('This transcript lists the certificate copies Bryn Athyn Fire Company holds for this member. It is not proof of certification; the issuing agency or state registry is the official record. Questions: '+(t.email||'certifications@brynathynfire.org')+'.',W-80),40,y);
+  const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(120);doc.text(`BAFC Connect · page ${i} of ${pages}`,W/2,770,{align:'center'})}
+  doc.save(`BAFC transcript - ${(m.name||'member').replace(/[^\w ]/g,'')} - ${t.as_of}.pdf`);
 }
 
 let started=false;
