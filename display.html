@@ -60,6 +60,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 .evtag{display:inline-block;font:700 1.6vh Barlow;padding:.1vh .6vw;border-radius:.6vh;color:#fff;margin-right:.6vw;vertical-align:middle}
 .wxa.advisory{background:#37474f;color:#fff;border-color:#90a4ae}
 #run.wx-warning .top{background:#d32f2f!important;color:#fff}
+#run.tor .kind{font-size:min(11vh,10.5vw)}#run.tor .nature{font-size:min(10vh,11vw)}#run.tor .val{white-space:normal;font-size:min(4.4vh,4.4vw);line-height:1.25}#run.tor .lbl{font-size:2.6vh}#run.tor .torins{font-size:min(5.4vh,5vw);font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
 #run.wx-watch .top{background:#ffd600!important;color:#111}
 #run.wx-advisory .top{background:#37474f!important;color:#fff}
 .patches{display:flex;justify-content:center;gap:.8vw;margin-top:1vh}
@@ -520,7 +521,7 @@ const DEMO=new URLSearchParams(location.search).has('demo');
 const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
 const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-24b';
+const VERSION='2026-12-24c';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',roads:'Road closures (only when there are any)',floodmap:'Flood map (only during a flood warning)',creek:'Pennypack Creek level (only during a flood watch or warning)',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,roads:true,floodmap:true,creek:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -813,21 +814,60 @@ let wx={now:null,periods:[],alerts:[]},wxUrls=null;let wxSeen=false;
 async function loadWx(){
   try{
     if(!wxUrls){const p=await fetch(`https://api.weather.gov/points/${LAT},${LON}`).then(r=>r.json());wxUrls={f:p.properties.forecast,h:p.properties.forecastHourly}}
-    const [f,h,a]=await Promise.all([fetch(wxUrls.f).then(r=>r.json()),fetch(wxUrls.h).then(r=>r.json()),fetch(`https://api.weather.gov/alerts/active?point=${LAT},${LON}`).then(r=>r.json())]);
+    const [f,h]=await Promise.all([fetch(wxUrls.f).then(r=>r.json()),fetch(wxUrls.h).then(r=>r.json())]);
     wx.periods=f.properties.periods||[];wx.now=(h.properties.periods||[])[0]||null;
-    const old=new Set(wx.alerts.map(x=>x.id));
-    const lvl=e=>/warning|emergency/i.test(e)?'warning':/watch/i.test(e)?'watch':'advisory';
-    wx.alerts=(a.features||[]).map(x=>({id:x.id,event:x.properties.event,headline:x.properties.headline,ends:x.properties.ends||x.properties.expires,severity:x.properties.severity,level:lvl(x.properties.event)}))
-      .sort((p,q)=>['warning','watch','advisory'].indexOf(p.level)-['warning','watch','advisory'].indexOf(q.level));
-    const fresh=wx.alerts.filter(x=>!old.has(x.id));
-    if(fresh.length&&booted&&wxSeen) showWxAlert(fresh[0]); // only alerts issued after this screen started
-    wxSeen=true;
   }catch(e){console.warn('weather',e)}
-  if(DEMO&&!wx.alerts.some(x=>x.demo)){const e=new Date(Date.now()+6*H).toISOString();
-    wx.alerts=[{id:'d1',demo:1,event:'Severe Thunderstorm Warning',headline:'SAMPLE warning',ends:e,level:'warning'},...wx.alerts.filter(x=>x.level!=='advisory'),{id:'d2',demo:1,event:'Winter Storm Watch',headline:'SAMPLE watch',ends:e,level:'watch'}]
-      .sort((p,q)=>['warning','watch','advisory'].indexOf(p.level)-['warning','watch','advisory'].indexOf(q.level))}
-  renderWxSide();renderAlertBar();
+  renderWxSide();
 }
+// Alerts (Fred 12/24): every type of NWS alert, checked every minute at points across Bryn Athyn and Lower Moreland, so a warning
+// that covers only part of either town still shows. Warnings that arrive while a call is up wait for the call screen to clear.
+const WXPTS=[[LAT,LON],[40.1207,-75.0571],[40.1630,-75.0601],[40.1379,-75.0170],[40.1075,-75.0583],[40.1281,-75.0930],[40.1545,-75.0925]]; // centers, then the outer corners
+const RANK=['warning','watch','advisory'],byRank=(p,q)=>RANK.indexOf(p.level)-RANK.indexOf(q.level);
+const wxLive=a=>!a.ends||D(a.ends)>Date.now(),isTor=a=>/tornado (warning|emergency)/i.test(a.event);
+let wxBusy=false,wxOk=Date.now(),wxQ=[];const wxPt=WXPTS.map(()=>[]),wxTold=new Set(),torOff=new Set(),torTone=new Set();
+const wxGet=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);try{const r=await fetch(u,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.features))throw Error('format');return j.features}finally{clearTimeout(t)}};
+async function loadAlerts(){
+  if(wxBusy)return;wxBusy=true;
+  try{
+    const lvl=e=>/warning|emergency/i.test(e)?'warning':/watch/i.test(e)?'watch':'advisory';
+    const R=await Promise.allSettled(WXPTS.map(p=>wxGet(`https://api.weather.gov/alerts/active?point=${p[0]},${p[1]}`)));
+    if(R.some(r=>r.status==='fulfilled')){
+      R.forEach((r,i)=>{if(r.status==='fulfilled')wxPt[i]=r.value.filter(f=>f.properties&&f.properties.event&&f.properties.status==='Actual'&&f.properties.messageType!=='Cancel')}); // a point that failed keeps its last answer until it expires
+      const m=new Map();
+      for(const x of wxPt.flat()){const q=x.properties,v=String(((q.parameters||{}).VTEC||[])[0]||'').split('.').slice(2,6).join('.'),key=v||x.id; // an update replaces the older message for the same alert
+        const a={id:x.id,key,event:q.event,headline:q.headline,instruction:q.instruction,sent:q.sent||'',ends:q.ends||q.expires,severity:q.severity,level:lvl(q.event)},o=m.get(key);
+        if(!o||D(a.sent)>D(o.sent))m.set(key,a)}
+      wx.alerts=[...m.values()].filter(wxLive).sort(byRank);wxOk=Date.now();
+      const fresh=wx.alerts.filter(x=>!wxTold.has(x.id));fresh.forEach(x=>wxTold.add(x.id));
+      if(wxSeen&&booted){const w=fresh.filter(x=>x.level==='warning'&&!isTor(x));wxQ.push(...(w.length?w:fresh.filter(x=>!isTor(x)).slice(0,1)))} // only alerts issued after this screen started
+      wxSeen=true;
+    }else console.warn('weather alerts',R[0].reason);
+  }catch(e){console.warn('weather alerts',e)}finally{wxBusy=false}
+  if(DEMO&&!wx.alerts.some(x=>x.demo)){const e=new Date(Date.now()+6*H).toISOString();
+    wx.alerts=[{id:'d1',demo:1,event:'Severe Thunderstorm Warning',headline:'SAMPLE warning',ends:e,level:'warning'},...wx.alerts.filter(x=>x.level!=='advisory'),{id:'d2',demo:1,event:'Winter Storm Watch',headline:'SAMPLE watch',ends:e,level:'watch'}].sort(byRank)}
+  renderAlertBar();wxTick();
+}
+// Every second: a Tornado Warning stays up until it ends (new calls go over it, then it comes back); then any alert that is waiting.
+function wxTick(){
+  if(!booted)return;
+  const r=$('#run'),free=r.classList.contains('hide'),mode=r.dataset.mode,t=allAlerts().find(a=>isTor(a)&&!torOff.has(a.key||a.id));
+  if(t){if(free||mode==='wx'||mode==='avail'||mode==='tor')showTornado(t);return}
+  if(mode==='tor'){closeRun();return}
+  if(!free)return;
+  wxQ=wxQ.filter(a=>wxLive(a)&&wx.alerts.some(x=>x.key===a.key)).sort(byRank);
+  if(wxQ.length)showWxAlert(wxQ.shift());
+}
+function showTornado(a){
+  const r=$('#run'),k=a.key||a.id,calls=activeCalls().map(c=>`${title(c.nature||c.code||'Call')}, ${c.address||'address pending'}`).join(' · '),sig=[a.id,a.ends,calls].join('|');
+  if(r.dataset.mode==='tor'&&r.dataset.sig===sig)return;
+  clearTimeout(runT);clearInterval(cdT);if(r.dataset.mode!=='tor'){stopSound();runCalls=[]}
+  r.className='wx-warning tor';r.dataset.mode='tor';r.dataset.sig=sig;
+  r.innerHTML=`<div class="runs"><div class="panel"><div class="top"><div class="kind">${esc(a.event.toUpperCase())}</div></div>
+   <div class="mid" style="grid-template-columns:1fr"><div class="info">${a.ends?`<div class="nature">Until ${esc(hm(D(a.ends)))}</div>`:''}<div class="val">${esc(a.headline||'')}</div>
+   ${a.instruction?`<div class="val torins">${esc(a.instruction.replace(/\s+/g,' ').trim())}</div>`:''}${calls?`<div class="lbl">Active calls</div><div class="val">${esc(calls)}</div>`:''}</div></div></div></div>`;
+  r.classList.remove('hide');if(!torTone.has(k)){torTone.add(k);tone('alert')}
+}
+function dismissRun(){if($('#run').dataset.mode==='tor')allAlerts().filter(isTor).forEach(a=>torOff.add(a.key||a.id));closeRun()}
 function renderWxSide(){
   if(!wx.now){$('#wxSide').innerHTML='';return}
   $('#wxSide').innerHTML=`<div class="wxnow" title="${esc(wx.now.shortForecast)}"><div class="wxic">${wxIcon(wx.now.shortForecast,wx.now.isDaytime)}</div><div class="t">${wx.now.temperature}°</div></div>`;
@@ -835,13 +875,15 @@ function renderWxSide(){
 function wxIcon(f,day=true){f=String(f||'').toLowerCase();
   return /thunder|t-storm/.test(f)?'⛈️':/snow|flurr|sleet|ice|freezing/.test(f)?'🌨️':/rain|shower|drizzle/.test(f)?'🌧️':/fog|haze|smoke|mist/.test(f)?'🌫️':/wind|breezy|blustery/.test(f)?'💨':
     /mostly cloudy|overcast|^cloudy/.test(f)?'☁️':/partly|mostly sunny|mostly clear/.test(f)?(day?'⛅':'☁️'):/sunny|clear|fair/.test(f)?(day?'☀️':'🌙'):'🌡️'}
-function allAlerts(){return [...(wx.sim||[]),...wx.alerts].sort((p,q)=>['warning','watch','advisory'].indexOf(p.level)-['warning','watch','advisory'].indexOf(q.level))}
+function allAlerts(){return [...(wx.sim||[]),...wx.alerts].filter(wxLive).sort((p,q)=>isTor(q)-isTor(p)||byRank(p,q))}
 function renderAlertBar(){
-  const A=allAlerts(),L=A.slice(0,3);$('#alertbar').classList.toggle('hide',!L.length);
-  const P=dbAnn.filter(a=>a.pinned).slice(0,2);$('#alertbar').classList.toggle('hide',!L.length&&!P.length);
-  $('#alertbar').innerHTML=L.map(a=>`<div class="wxa ${a.level}"><b>⚠ ${esc(a.event.toUpperCase())}</b><span>${a.ends?'Until '+esc(fmt(D(a.ends))):''}</span></div>`).join('')
+  const A=allAlerts(),L=A.slice(0,3),off=Date.now()-wxOk>10*60e3;
+  const P=dbAnn.filter(a=>a.pinned).slice(0,2);$('#alertbar').classList.toggle('hide',!L.length&&!P.length&&!off);
+  const h=L.map(a=>`<div class="wxa ${a.level}"><b>⚠ ${esc(a.event.toUpperCase())}</b><span>${a.ends?'Until '+esc(fmt(D(a.ends))):''}</span></div>`).join('')
     +(A.length>3?`<div class="wxa advisory"><span>+${A.length-3} more alerts</span></div>`:'')
+    +(off?`<div class="wxa advisory"><b>WEATHER ALERTS NOT UPDATING</b><span>since ${esc(hm(new Date(wxOk)))}</span></div>`:'')
     +P.map(a=>`<div class="wxa pin"><b>📌 ${esc(a.title)}</b><span>${esc(a.when_text||'')}</span></div>`).join('');
+  if(h!==renderAlertBar.h){renderAlertBar.h=h;$('#alertbar').innerHTML=h}
 }
 function showWxAlert(a){ // full-screen takeover for 30 seconds
   if(!$('#run').classList.contains('hide')) return;
@@ -1220,7 +1262,7 @@ function renderNoAmb(){
     :`<span class="ic">⚠</span><div><div class="t">${s.test?'TEST · ':''}NO AMBULANCE IN SERVICE</div><div class="s">No 319 unit logged on with the county since ${esc(hm(s.since))} · EMS calls in our first due go to mutual aid${sil?' · alarm silenced until '+esc(hm(D(settings.noamb_silence_until))):''}</div></div><div class="tm">${durTxt(Date.now()-s.since)}</div>`;
   if(s.mode!=='none'||sil)return;
   const key=s.id+':'+Math.max(0,Math.floor((Date.now()-s.since-(s.test?4*60e3:NA_GRACE))/NA_EVERY));
-  const r=$('#run'),free=r.classList.contains('hide')||r.dataset.mode==='avail'||r.dataset.mode==='wx';
+  const r=$('#run'),free=r.classList.contains('hide')||r.dataset.mode==='avail'||r.dataset.mode==='wx'||r.dataset.mode==='tor';
   if(key!==naLast&&free){naLast=key;showNoAmb(s)}
 }
 function showNoAmb(s){
@@ -1242,6 +1284,8 @@ function checkClears(){
 const hospName=code=>code?((settings.hospital_codes||{})[code]||code):'';
 function nextClear(){
   const r=$('#run');if(!r.classList.contains('hide')||!clearQ.length)return; // never cover a dispatch or weather takeover
+  while(clearQ.length&&clearQ[0].created_at&&Date.now()-D(clearQ[0].created_at)>10*60e3)clearQ.shift(); // waited behind a long weather takeover: too old to announce
+  if(!clearQ.length)return;
   const u=clearQ.shift(),h=hospName(u.hospital_code);
   r.dataset.mode='avail';r.className='avail';
   r.innerHTML=`<div class="runs"><div class="panel"><div class="top"><div class="kind">UNIT AVAILABLE</div></div>
@@ -1297,7 +1341,7 @@ function setupPersonal(){
 }
 // ================= keys, touch, screen ID, info (press S) =================
 let mouseT;document.addEventListener('mousemove',()=>{document.body.classList.add('mouse');clearTimeout(mouseT);mouseT=setTimeout(()=>document.body.classList.remove('mouse'),3000)});
-document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='s'||e.key==='S')openInfo();if(e.key==='Escape'){$('#info').classList.add('hide');closeRun()}if(e.key==='ArrowRight'||(HOLD&&(e.key==='PageDown'||e.key===' '||e.key==='Enter')))showSlide(idx+1);if(e.key==='ArrowLeft'||(HOLD&&e.key==='PageUp'))showSlide(idx-1)});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;if(e.key==='s'||e.key==='S')openInfo();if(e.key==='Escape'){$('#info').classList.add('hide');dismissRun()}if(e.key==='ArrowRight'||(HOLD&&(e.key==='PageDown'||e.key===' '||e.key==='Enter')))showSlide(idx+1);if(e.key==='ArrowLeft'||(HOLD&&e.key==='PageUp'))showSlide(idx-1)});
 if(HOLD&&!PERSONAL)$('#slides').addEventListener('click',e=>{if(e.target.closest('a,button,input,.act'))return;showSlide(idx+1)});
 let tx=null,ty=null;
 document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
@@ -1329,6 +1373,7 @@ function simAlert(level){
   setTimeout(()=>{wx.sim=(wx.sim||[]).filter(x=>x.id!==a.id);renderAlertBar()},2*60e3);
 }
 const TESTS={
+  tornado:()=>{const a={id:'sim'+Date.now(),sim:1,level:'warning',event:'TEST: Tornado Warning',headline:'Sample screen. Not a real alert.',instruction:'Sample text: the National Weather Service safety instructions appear here.',ends:new Date(Date.now()+2*60e3).toISOString()};wx.sim=[...(wx.sim||[]),a];renderAlertBar();wxTick()},
   ems:()=>showRun({...sample('ems'),first_dispatch_email:new Date().toISOString()}),
   fire:()=>showRun({...sample('fire'),first_dispatch_email:new Date().toISOString()}),
   two:()=>{closeRun();const n=new Date().toISOString();showRun({...sample('ems'),first_dispatch_email:n});setTimeout(()=>showRun({...sample('fire'),first_dispatch_email:n}),1500)},
@@ -1346,7 +1391,7 @@ const TESTS={
       resps=resps.filter(r=>!(r.incident===inc&&r.member_id===m.id));
       resps.push({incident:inc,member_id:m.id,mode,eta_at:eta===null?null:new Date(Date.now()+eta*6e4).toISOString(),responded_at:new Date().toISOString()})});renderResp()},800+i*3000))}
 };
-$('#run').onclick=closeRun;
+$('#run').onclick=dismissRun;
 let lastCmd=null;try{lastCmd=localStorage.getItem('bafcLastCmd')}catch(e){}
 function runCmd(c){if(!c||!c.id||c.id===lastCmd)return;lastCmd=c.id;try{localStorage.setItem('bafcLastCmd',c.id)}catch(e){}
   if(Date.now()-D(c.at)>3*60e3||!TESTS[c.a])return; // ignore stale commands (TV was off)
@@ -1375,13 +1420,13 @@ function boot(){
   if(PERSONAL)setupPersonal();
   else try{const probe=new (window.AudioContext||window.webkitAudioContext)();if(probe.state==='suspended'){$('#soundGate').classList.remove('hide');$('#soundGo').onclick=go}else{ac=probe}}catch(e){}
   applyTheme();setInterval(applyTheme,60*1000);
-  Promise.all([load(),loadSheets()]).then(()=>{booted=true;showSlide(0)});loadWx();loadNews();setInterval(loadNews,30*60*1000);loadTurnout();setInterval(loadTurnout,15*60*1000);loadOps();setInterval(loadOps,15*60*1000);loadBdays();setInterval(loadBdays,30*60*1000);loadFb();setInterval(loadFb,10*60*1000);
+  Promise.all([load(),loadSheets()]).then(()=>{booted=true;showSlide(0);wxTick()});loadWx();loadAlerts();setInterval(loadAlerts,60*1000);setInterval(()=>{renderAlertBar();wxTick()},1000);loadNews();setInterval(loadNews,30*60*1000);loadTurnout();setInterval(loadTurnout,15*60*1000);loadOps();setInterval(loadOps,15*60*1000);loadBdays();setInterval(loadBdays,30*60*1000);loadFb();setInterval(loadFb,10*60*1000);
   setInterval(loadSheets,5*60*1000);
   if(!DEMO){subscribe();setInterval(load,30*1000);if(!PERSONAL){checkin();setInterval(checkin,10*1000)}}
   // flood alert started, changed or ended: refresh the banner and restart the rotation (a call on screen is not touched)
   // road closures: joins or leaves the rotation by itself; no takeover and no tones
   if(window.Roads)Roads.start(async()=>{if(DEMO)return {};const {data,error}=await sb.rpc('road_closures');if(error)throw error;return data},()=>{if(booted&&order[idx]==='roads')showSlide(idx)});
-  if(window.Flood)Flood.start((l,was)=>{if(!booted)return;loadWx();if(!HOLD)showSlide(l==='watch'?Math.max(0,(buildOrder(),order.indexOf('creek'))):0)});
+  if(window.Flood)Flood.start((l,was)=>{if(!booted)return;loadAlerts();if(!HOLD)showSlide(l==='watch'?Math.max(0,(buildOrder(),order.indexOf('creek'))):0)});
   renderAmb();renderActive();setInterval(renderNoAmb,1000);
   setInterval(loadWx,10*60*1000);
   setInterval(()=>renderSide(roster()),15*1000);
@@ -1428,7 +1473,7 @@ function demoEvents(){const d=n=>{const x=new Date();x.setDate(x.getDate()+n);x.
   return [{title:'SAMPLE: Monthly Drill · Ladder Ops',tag:'Training',starts_at:d(1),location:'Station 19'},{title:'SAMPLE: Board of Directors',tag:'BOD Meeting',starts_at:d(3),location:'Meeting room'},{title:'SAMPLE: Career staff town hall',tag:'Town Hall',starts_at:d(5),location:'Day room'},{title:'SAMPLE: EMS Con Ed · Airway',tag:'Training',starts_at:d(6)},{title:'SAMPLE: Holiday party',tag:'Events',starts_at:d(9)}]}
 
 // ================= start =================
-if(DEMO){$('#demoTag').classList.remove('hide');demoData();boot()}
+if(DEMO){$('#demoTag').classList.remove('hide');demoData();boot();const t=new URLSearchParams(location.search).get('test');if(t==='tornado')setTimeout(TESTS.tornado,4000)}
 else sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'){location.reload();return}if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&!started){started=!!s;start(s)}});
 }
 </script>
