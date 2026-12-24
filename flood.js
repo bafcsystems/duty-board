@@ -2,7 +2,7 @@
 // Self-contained: if this file or any feed fails, the rest of the display keeps running.
 (()=>{
 'use strict';
-const PTS=[[40.1365,-75.0638],[40.1207,-75.0571]];          // Bryn Athyn; Lower Moreland (Philmont & Red Lion)
+const PTS=[[40.1365,-75.0638],[40.1207,-75.0571],[40.1630,-75.0601],[40.1379,-75.0170],[40.1075,-75.0583],[40.1281,-75.0930],[40.1545,-75.0925]]; // same points as WXPTS in display.html: both town centers, then the outer corners
 const ZONE='PAZ104';                                         // NWS forecast zone for both towns (watches are issued by zone)
 const EV={'Flood Watch':1,'Flash Flood Watch':1,'Flood Warning':2,'Flash Flood Warning':3},LV=['none','watch','warning','flash'];
 const GAUGE='https://api.waterdata.usgs.gov/ogcapi/v0/collections/continuous/items?monitoring_location_id=USGS-01467042&parameter_code=00065&time=PT25H&properties=time,value&skipGeometry=true&limit=500&f=json';
