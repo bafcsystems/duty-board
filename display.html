@@ -506,7 +506,8 @@ body.day .box input,body.day .box select{background:#fff;border-color:#9aa6b2}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="flood.js?v=20261224a"></script>
+<script src="flood.js?v=20261224b"></script>
+<script src="roads.js?v=20261224b"></script>
 <script>
 {
 // ================= config =================
@@ -519,9 +520,9 @@ const DEMO=new URLSearchParams(location.search).has('demo');
 const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
 const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-24a';
-const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',floodmap:'Flood map (only during a flood warning)',creek:'Pennypack Creek level (only during a flood watch or warning)',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
-const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,floodmap:true,creek:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
+const VERSION='2026-12-24b';
+const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',roads:'Road closures (only when there are any)',floodmap:'Flood map (only during a flood warning)',creek:'Pennypack Creek level (only during a flood watch or warning)',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
+const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,roads:true,floodmap:true,creek:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
 const SAMPLE_APP=[
   {unit:'E19-1',type:'Engine',status:'In Service'},{unit:'SD19-1',type:'Squad',status:'In Service'},{unit:'SS19-1',type:'Support',status:'Out of Service',note:'Sample: body damage repair',ret:'Dec 2'},
@@ -994,6 +995,7 @@ function slideHtml(k){
     return {h:'Training',sub:'Weekly drill and Team Building topic',raw:true,body:`<div class="train">
       <div class="trc drill"><div class="trh">🔥 Next Drill <span>Tuesdays 1900–2200</span></div>${dhtml}</div>
       <div class="trc tb"><div class="trh">🤝 Team Building (TB) <span>Mon 0600 to Mon 0600</span></div>${thtml}</div></div>`}}
+  if(k==='roads')return Roads.slide();
   if(k==='floodmap'||k==='creek')return Flood.slide(k);
   if(k==='weather'){
     const p=wx.periods.slice(0,6);
@@ -1034,13 +1036,13 @@ function slideSecs(k){if(k==='floodmap'&&floodNow()==='flash')return 300; // sta
   const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{},b=String(k).startsWith('ann:')?'announce':k,v=+((g.per||{})[b])||+g.secs||cfg.rot;return Math.max(5,Math.min(600,v))}
 function slideOffAll(k){const g=(typeof settings!=='undefined'&&settings&&settings.display_slides)||{};return (g.off||[]).includes(k)}
 const floodNow=()=>window.Flood?Flood.level():'none';
-function buildOrder(){order=[];const off=PERSONAL?myOff():[];for(const k of slideKeys()){if(!cfg.slides[k]||slideOffAll(k)||off.includes(k))continue;if(k==='calls'&&!canCalls&&!DEMO)continue;if(k==='deck'&&!cfg.deckUrl)continue;if(k==='bod'&&!bodShow())continue;if((k==='floodmap'||k==='creek')&&!(window.Flood&&Flood.show(k)))continue;if(k==='birthday'&&!bdays.length)continue;if(k==='facebook'&&!fbPosts.length)continue;if(k==='training'&&!trainNow().any)continue;if(k==='calendar'&&!events.length&&!DEMO)continue;if(k==='turnout'&&!(turnout&&(turnout.rows||[]).length))continue;if(k==='ops'&&!(ops&&ops.calls&&(ops.calls.EMS+ops.calls.FIRE)))continue;
+function buildOrder(){order=[];const off=PERSONAL?myOff():[];for(const k of slideKeys()){if(!cfg.slides[k]||slideOffAll(k)||off.includes(k))continue;if(k==='calls'&&!canCalls&&!DEMO)continue;if(k==='deck'&&!cfg.deckUrl)continue;if(k==='bod'&&!bodShow())continue;if(k==='roads'&&!(window.Roads&&Roads.show()))continue;if((k==='floodmap'||k==='creek')&&!(window.Flood&&Flood.show(k)))continue;if(k==='birthday'&&!bdays.length)continue;if(k==='facebook'&&!fbPosts.length)continue;if(k==='training'&&!trainNow().any)continue;if(k==='calendar'&&!events.length&&!DEMO)continue;if(k==='turnout'&&!(turnout&&(turnout.rows||[]).length))continue;if(k==='ops'&&!(ops&&ops.calls&&(ops.calls.EMS+ops.calls.FIRE)))continue;
   if(k==='announce')anns().forEach((_,i)=>order.push('ann:'+i));else order.push(k)}if(window.Flood&&!HOLD)order=Flood.arrange(order);if(!order.length)order=['roster']}
 function showSlide(i){
   buildOrder();idx=(i+order.length)%order.length;const k=order[idx],s=slideHtml(k);
   const el=document.createElement('section');el.className='slide';
   el.innerHTML=`<div class="slidehead"><h1>${esc(s.h)}</h1><span class="sub">${s.raw?s.sub:esc(s.sub)}</span><span class="dots">${order.map((_,j)=>`<i class="dot${j===idx?' on':''}"></i>`).join('')}</span></div><div class="prog" id="prog"></div><div class="body${s.flush?' flush':''}">${s.body}</div>`;
-  const box=$('#slides');box.appendChild(el);if(s.fit)fitBody(el.querySelector('.body'));if(k==='birthday')bdScroll(el,slideSecs(k));if(window.Flood)Flood.mount(k,el);requestAnimationFrame(()=>el.classList.add('on'));
+  const box=$('#slides');box.appendChild(el);if(s.fit)fitBody(el.querySelector('.body'));if(k==='birthday')bdScroll(el,slideSecs(k));if(window.Flood)Flood.mount(k,el);if(window.Roads)Roads.mount(k,el).catch(e=>console.warn('roads',e));requestAnimationFrame(()=>el.classList.add('on'));
   [...box.children].slice(0,-1).forEach(o=>{o.classList.remove('on');setTimeout(()=>o.remove(),700)});
   const pr=el.querySelector('#prog');pr.style.transition='none';pr.style.width='0';const dw=slideSecs(k);if(!HOLD)requestAnimationFrame(()=>{pr.style.transition=`width ${dw}s linear`;pr.style.width='100%'});
   clearTimeout(rotT);if(!HOLD)rotT=setTimeout(()=>showSlide(idx+1),dw*1000);
@@ -1332,7 +1334,7 @@ const TESTS={
   two:()=>{closeRun();const n=new Date().toISOString();showRun({...sample('ems'),first_dispatch_email:n});setTimeout(()=>showRun({...sample('fire'),first_dispatch_email:n}),1500)},
   avail:()=>{closeRun();clearQ.push({incident:'E0000000',unit:'319-2',hospital_code:'AMH',available_at:new Date().toISOString()});nextClear()},
   warn:()=>simAlert('warning'),watch:()=>simAlert('watch'),
-  fwatch:()=>window.Flood&&Flood.test('watch'),fwarn:()=>window.Flood&&Flood.test('warning'),fflash:()=>window.Flood&&Flood.test('flash'),
+  fwatch:()=>window.Flood&&Flood.test('watch'),fwarn:()=>window.Flood&&Flood.test('warning'),fflash:()=>window.Flood&&Flood.test('flash'),roads:()=>{if(!window.Roads)return;Roads.test();buildOrder();const i=order.indexOf('roads');if(i>=0)showSlide(i)},
   tone:()=>{tone('ems');setTimeout(()=>tone('fire'),14000)},
   night:()=>previewTheme('night'),day:()=>previewTheme('day'),
   ident:()=>{$('#idName').textContent=cfg.name;$('#idId').textContent='Screen ID: '+cfg.screen+' · version '+VERSION;$('#ident').classList.remove('hide');setTimeout(()=>$('#ident').classList.add('hide'),15000)},
@@ -1377,6 +1379,8 @@ function boot(){
   setInterval(loadSheets,5*60*1000);
   if(!DEMO){subscribe();setInterval(load,30*1000);if(!PERSONAL){checkin();setInterval(checkin,10*1000)}}
   // flood alert started, changed or ended: refresh the banner and restart the rotation (a call on screen is not touched)
+  // road closures: joins or leaves the rotation by itself; no takeover and no tones
+  if(window.Roads)Roads.start(async()=>{if(DEMO)return {};const {data,error}=await sb.rpc('road_closures');if(error)throw error;return data},()=>{if(booted&&order[idx]==='roads')showSlide(idx)});
   if(window.Flood)Flood.start((l,was)=>{if(!booted)return;loadWx();if(!HOLD)showSlide(l==='watch'?Math.max(0,(buildOrder(),order.indexOf('creek'))):0)});
   renderAmb();renderActive();setInterval(renderNoAmb,1000);
   setInterval(loadWx,10*60*1000);

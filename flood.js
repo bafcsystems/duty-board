@@ -50,7 +50,7 @@ function head(){const a=top();const t=sim&&sim.until>Date.now()?'<span class="sa
   return t+(a?`${esc(a.event)} until ${esc(hm(a.ends))} ${esc(day(a.ends))}`:'No flood alert')+(alertOld()?' <span class="flold">Alert feed not updating</span>':'')}
 function mapSlide(){return {h:'Flood Map',sub:head(),raw:true,flush:true,body:`<div class="flmap"><div class="flm"></div><div class="flk"><h3>Places known to flood</h3>
   <ol>${ROADS.map((r,i)=>`<li><b>${i+1}</b><span>${esc(r[0])}</span></li>`).join('')}</ol><p class="flw">Pins do not mean a road is flooded or closed now.</p>
-  <div class="fll"><span><i style="background:#0097c4"></i>FEMA mapped flood zones</span><span><i class="ln" style="border-color:#111"></i>First-due area</span><span><i class="ln" style="border-color:#d32f2f"></i>Warning area edge</span><span class="flr">Radar loading</span></div><p class="flerr"></p></div></div>`}}
+  <div class="fll"><span><i style="background:#0097c4"></i>FEMA mapped flood zones</span><span><i class="ln" style="border-color:#111"></i>First-due area</span><span><i class="ln" style="border-color:#d32f2f"></i>Warning area edge</span><span class="flcl" hidden><i style="background:#111;border-radius:50%"></i>Current road closure or report (see Road Closures)</span><span class="flr">Radar loading</span></div><p class="flerr"></p></div></div>`}}
 function creekSlide(){
   const z=gauge[gauge.length-1],T=trend();
   if(!z)return {h:'Pennypack Creek Level',sub:head(),raw:true,body:'<div class="empty">Creek gauge data is not available right now.</div>'};
@@ -71,6 +71,7 @@ function creekSlide(){
 
 let lf=null;const leaf=()=>lf||(lf=new Promise((ok,no)=>{if(window.L)return ok();const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
   const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>ok();s.onerror=()=>{lf=null;s.remove();no(Error('leaflet'))};document.head.appendChild(s)}));
+const towns=(L,m)=>TOWNS.forEach((t,j)=>L[j?'polyline':'polygon'](t.map(p=>[p[1],p[0]]),{color:'#111',weight:3,fill:false,interactive:false}).addTo(m));
 async function mountMap(el){
   const box=el.querySelector('.flm');if(!box)return;const err=el.querySelector('.flerr'),bad=new Set(),fail=n=>{bad.add(n);err.textContent='Not available: '+[...bad].join(', ')};
   try{await leaf()}catch(e){box.innerHTML='<div class="empty">Map is not available right now.</div>';return}
@@ -81,12 +82,13 @@ async function mountMap(el){
   const E=[-75.105,40.095,-75.005,40.175];
   const fema=L.imageOverlay(`https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/export?bbox=${E.join(',')}&bboxSR=4326&imageSR=3857&size=1000,1046&dpi=72&layers=show:28&transparent=true&format=png32&f=image`,[[E[1],E[0]],[E[3],E[2]]],{opacity:.85}).on('load',()=>{fema.ok=1}).on('error',()=>fail('FEMA flood zones')).addTo(m);
   setTimeout(()=>{if(box.isConnected&&!fema.ok)fail('FEMA flood zones')},15000);
-  const FR=['m50m','m40m','m30m','m20m','m10m',''],rl=FR.map(f=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${f?'-'+f:''}/{z}/{x}/{y}.png`,{opacity:0,maxNativeZoom:12,maxZoom:20}).on('tileerror',()=>fail('radar')).addTo(m));
-  const lab=el.querySelector('.flr');let i=FR.length-1;const show=()=>{rl.forEach((l,j)=>l.setOpacity(j===i?.4:0));lab.textContent=bad.has('radar')?'Radar not available':'Radar: '+(FR[i]?(+FR[i].slice(1,3))+' min ago':'now')};show();
-  TOWNS.forEach((t,j)=>L[j?'polyline':'polygon'](t.map(p=>[p[1],p[0]]),{color:'#111',weight:3,fill:false,interactive:false}).addTo(m));
+  const FR=['m50m','m40m','m30m','m20m','m10m',''],rl=FR.map(f=>L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913${f?'-'+f:''}/{z}/{x}/{y}.png`,{opacity:0,maxNativeZoom:12,maxZoom:20,zIndex:5}).on('tileerror',()=>fail('radar')).addTo(m));
+  const lab=el.querySelector('.flr');let i=FR.length-1;const show=()=>{rl.forEach((l,j)=>l.setOpacity(j===i?.22:0));lab.textContent=bad.has('radar')?'Radar not available':'Radar: '+(FR[i]?(+FR[i].slice(1,3))+' min ago':'now')};show();
+  towns(L,m);
   if(!(sim&&sim.until>Date.now()))live().filter(a=>a.n>1&&a.geometry).forEach(a=>L.geoJSON(a.geometry,{interactive:false,style:{color:'#d32f2f',weight:5,fill:false}}).addTo(m));
   ROADS.forEach(r=>{if(r[3])L.polyline(r[3],{color:'#c62828',weight:9,opacity:.9,interactive:false}).addTo(m)});
   ROADS.forEach((r,j)=>L.marker([r[1],r[2]],{interactive:false,icon:L.divIcon({className:'flpin',html:String(j+1),iconSize:[38,38]})}).addTo(m));
+  if(window.Roads&&Roads.show()){Roads.draw(L,m,false).then(()=>{const k=el.querySelector('.flcl');if(k)k.hidden=false}).catch(()=>{})}   // current closures from the Road Closures feed
   const tm=setInterval(()=>{if(!box.isConnected){clearInterval(tm);m.remove();return}i=(i+1)%FR.length;show()},1000);
   setTimeout(()=>{if(box.isConnected){m.invalidateSize();m.fitBounds(BOX)}},400);
 }
@@ -105,7 +107,7 @@ const css=document.createElement('style');css.textContent=`
 @media (max-width:820px),(orientation:portrait){.flmap,.flc{grid-template-columns:1fr;grid-template-rows:auto;height:auto;container-type:normal}.flm{height:55vh}.flk,.fln{padding:12px;gap:10px}.flk h3{font-size:20px}.flk li{font-size:16px;grid-template-columns:28px 1fr;gap:8px}.flk li b{width:28px;height:28px;font-size:17px}.flw,.flnote{font-size:15px;padding:8px 10px;display:block}.fll,.flerr{font-size:14px}.flv{font-size:84px}.flv small{font-size:30px}.flt{font-size:32px}.fld,.fla,.fls,.flnote span{font-size:15px}}`;
 document.head.appendChild(css);
 
-window.Flood={
+window.Flood={leaf,towns,
   start(f){cb=f||cb;loadAlerts();loadGauge();setInterval(loadAlerts,60e3);setInterval(loadGauge,5*60e3);setInterval(changed,5e3)},
   level,slide:k=>k==='creek'?creekSlide():mapSlide(),
   mount(k,el){if(k==='floodmap')mountMap(el).catch(e=>console.warn('flood map',e))},
