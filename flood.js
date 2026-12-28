@@ -50,7 +50,7 @@ function head(){const a=top();const t=sim&&sim.until>Date.now()?'<span class="sa
   return t+(a?`${esc(a.event)} until ${esc(hm(a.ends))} ${esc(day(a.ends))}`:'No flood alert')+(alertOld()?' <span class="flold">Alert feed not updating</span>':'')}
 function mapSlide(){return {h:'Flood Map',sub:head(),raw:true,flush:true,body:`<div class="flmap"><div class="flm"></div><div class="flk"><h3>Places known to flood</h3>
   <ol>${ROADS.map((r,i)=>`<li><b>${i+1}</b><span>${esc(r[0])}</span></li>`).join('')}</ol><p class="flw">Pins do not mean a road is flooded or closed now.</p>
-  <div class="fll"><span><i style="background:#0097c4"></i>FEMA mapped flood zones</span><span><i class="ln" style="border-color:#111"></i>First-due area</span><span><i class="ln" style="border-color:#d32f2f"></i>Warning area edge</span><span class="flcl" hidden><i style="background:#111;border-radius:50%"></i>Current road closure or report (see Road Closures)</span><span class="flr">Radar loading</span></div><p class="flerr"></p></div></div>`}}
+  <div class="fll"><span><i style="background:#0097c4"></i>FEMA mapped flood zones</span><span><i class="ln" style="border-color:#111"></i>First-due area</span><span><i class="ln" style="border-color:#d32f2f"></i>Alert area edge</span><span class="flcl" hidden><i style="background:#111;border-radius:50%"></i>Current road closure or report (see Road Closures)</span><span class="flr">Radar loading</span></div><p class="flerr"></p></div></div>`}}
 function creekSlide(){
   const z=gauge[gauge.length-1],T=trend();
   if(!z)return {h:'Pennypack Creek Level',sub:head(),raw:true,body:'<div class="empty">Creek gauge data is not available right now.</div>'};
@@ -111,7 +111,7 @@ window.Flood={leaf,towns,
   start(f){cb=f||cb;loadAlerts();loadGauge();setInterval(loadAlerts,60e3);setInterval(loadGauge,5*60e3);setInterval(changed,5e3)},
   level,slide:k=>k==='creek'?creekSlide():mapSlide(),
   mount(k,el){if(k==='floodmap')mountMap(el).catch(e=>console.warn('flood map',e))},
-  show(k){const l=level();return k==='creek'?(l==='watch'||l==='warning'):(l==='warning'||l==='flash')},
+  show(k){const l=level();return k==='creek'?(l==='watch'||l==='warning'):(l==='watch'||l==='warning'||l==='flash')},   // map: watch too (Fred, 12/28)
   // warning: both slides come around after every 3 other slides; flash flood: only the map
   arrange(o){const l=level(),F=['floodmap','creek'].filter(k=>o.includes(k));if(l==='flash'&&F.includes('floodmap'))return ['floodmap'];if(l!=='warning'||!F.length)return o;
     const R=o.filter(k=>!F.includes(k)),out=[...F];R.forEach((k,i)=>{out.push(k);if((i+1)%3===0&&i<R.length-1)out.push(...F)});return out},
