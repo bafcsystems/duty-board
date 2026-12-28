@@ -376,6 +376,8 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
             <option value="turnout">Turnout times</option>
             <option value="hosp">Transports and hospitals</option>
             <option value="cancel">Cancels, disregards, mutual aid, 2nd ambulance</option>
+            <option value="resp">Responders (Connect taps)</option>
+            <option value="respcalls">Responders by call (Connect taps)</option>
           </select></label>
           <label>Type<select id="rpKind"><option value="">EMS and fire</option><option value="EMS">EMS</option><option value="FIRE">Fire</option></select></label>
           <label>Town<select id="rpTown"><option value="">Any</option></select></label>
@@ -1114,6 +1116,14 @@ async function rpAdhoc(){const R=rpRange();if(!R)return;const type=$('#rpType').
       ['Mutual aid received (other agency ambulance on scene, no 319 ambulance, LM/BA EMS calls)',MA.calls??0],['  transported by the other agency (where CAD shows it)',(MA.transported??0)+' ('+pct(MA.transported||0,MA.calls||0)+')'],...Object.entries(MA.by_agency||{}).map(([a,n])=>['  covered by '+a,n]),
       ['Mutual aid given (319 ambulance on scene, EMS calls outside LM/BA)',O.mutual_aid_given?.calls??0],['  transported by 319',(O.mutual_aid_given?.transported??0)+' ('+pct(O.mutual_aid_given?.transported||0,O.mutual_aid_given?.calls||0)+')'],
       ['2nd ambulance needed',B.times??0],['  went',B.went??0],['  cancelled',B.cancelled??0],['Calls needing 2 ambulances',B.same_call??0],['Both out (minutes)',B.minutes??0]]}
+  else if(type==='resp'||type==='respcalls'){const {data,error}=await sb.rpc('report_responders',{p_from:R.from,p_to:R.to});if(error){$('#rpOut').innerHTML='<p class="err">'+esc(error.message)+'</p>';return}
+    const C=data.calls||{},L=(data.rows||[]).filter(x=>!kind||x.kind===kind).filter(x=>!town||x.town===town);const df=d=>d?new Date(d).toLocaleDateString():'';
+    if(type==='resp'){const M={};L.forEach(x=>{const m=M[x.member]||(M[x.member]={n:x.member,EMS:0,FIRE:0,st:0,sc:0,eta:[]});m[x.kind==='FIRE'?'FIRE':'EMS']++;if(x.mode==='scene')m.sc++;else m.st++;if(x.eta_min!=null)m.eta.push(x.eta_min)});
+      head=['Member','EMS calls','% of EMS calls','Fire calls','% of fire calls','Total','To station','Direct to scene','Avg ETA given (min)'];num=[1,2,3,4,5,6,7,8];
+      rows=Object.values(M).sort((a,b)=>(b.EMS+b.FIRE)-(a.EMS+a.FIRE)||a.n.localeCompare(b.n)).map(m=>[m.n,m.EMS,pct(m.EMS,C.EMS||0),m.FIRE,pct(m.FIRE,C.FIRE||0),m.EMS+m.FIRE,m.st,m.sc,m.eta.length?Math.round(m.eta.reduce((a,b)=>a+b,0)/m.eta.length):''])}
+    else{head=['Incident','Date','Time','Type','Nature','Town','Member','How','ETA given (min)','Tapped at'];num=[8];
+      rows=L.map(x=>[x.incident,df(x.received),tf(x.received),x.kind||'',x.nature||'',(TOWNS[x.town]||x.town||'').replace(' Township',''),x.member,x.mode==='scene'?'Direct to scene':'To station',x.eta_min??'',tf(x.tapped)])}
+    $('#rpNote').textContent=`${L.length} tap${L.length===1?'':'s'} · ${C.EMS||0} EMS and ${C.FIRE||0} fire calls in this period · only members who tapped Responding or To scene in Connect`+(data.first_tap?` · taps recorded since ${df(data.first_tap)}`:'')}
   $('#rpOut').innerHTML=rows.length?rpTable(head,rows,num):'<p class="note">Nothing in this period.</p>';RP.csv=[nm($('#rpType').selectedOptions[0].text),[head,...rows]]}
 
 // =====================================================================
