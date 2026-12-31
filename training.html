@@ -222,7 +222,7 @@ async function pageDash(){
   const P=d.people.filter(p=>DV==='all'||(DV==='career'?p.career:!p.career));
   let exp=0,soon=0;const due=[];
   const BAD=[],SOON=[];
-  for(const p of P)for(const [k,v] of Object.entries(p.status||{})){const it={id:p.id,n:p.name,k,s:v.s,due:v.due,via:v.via};
+  for(const p of P)for(const [k,v] of Object.entries(p.status||{})){const it={id:p.id,n:p.name,k,s:v.s,due:v.due,via:v.via,last:v.last};
     if(['expired','missing'].includes(v.s)){exp++;BAD.push(it)}if(['due soon','rerun'].includes(v.s)){soon++;SOON.push(it)}
     if(['expired','due soon'].includes(v.s)&&v.due)due.push(it)}
   due.sort((a,b)=>a.due.localeCompare(b.due));
@@ -239,7 +239,7 @@ async function pageDash(){
   h+=`<h2>Certification status <small>${P.length} people · click a name for detail</small></h2><div class="tw"><table class="grid"><tr><th>Member</th>${R.map(r=>`<th>${esc(short(r))}</th>`).join('')}</tr>
    ${P.map(p=>`<tr><td class="nmc"><button class="lnk" onclick="location.hash='me=${p.id}'">${esc(p.name)}</button></td>${R.map(r=>{const v=(p.status||{})[r];if(!v)return '<td class="meta">-</td>';const x=ST[v.s]||['',v.s];return `<td><span class="chip ${x[0]}" title="${esc(v.s)}${v.due?' '+fd(v.due):''}${v.via?' via '+esc(v.via):''}">${v.s==='not required'?'n/a':v.due?fd(v.due).slice(0,6)+fd(v.due).slice(8):esc(x[1])}</span></td>`}).join('')}</tr>`).join('')}</table></div>
    <div class="meta" style="margin-top:4px">Green current or on file · amber due within 90 days or rerun · red expired or missing. Dates are expiration or renewal due dates.</div>`;
-  h+=`<h2>Expired and expiring <small>${due.length}</small></h2><div class="tw"><table><tr><th>Due</th><th>Member</th><th>Requirement</th><th>Status</th></tr>${due.map(x=>`<tr><td>${fd(x.due)}</td><td>${esc(x.n)}</td><td>${esc(x.k)}</td><td>${chip(x.s)}</td></tr>`).join('')||'<tr><td colspan="4" class="meta">Nothing expired or due.</td></tr>'}</table></div>`;
+  h+=`<h2>Expired and expiring <small>${due.length}</small></h2><div class="tw"><table><tr><th>Due</th><th>Last completed</th><th>Member</th><th>Requirement</th><th>Status</th></tr>${due.map(x=>`<tr><td>${fd(x.due)}</td><td>${fd(x.last)}</td><td>${esc(x.n)}</td><td>${esc(x.k)}</td><td>${chip(x.s)}</td></tr>`).join('')||'<tr><td colspan="5" class="meta">Nothing expired or due.</td></tr>'}</table></div>`;
   h+=`<h2>Hours by member <small>${DY}</small></h2><div class="tw"><table><tr><th>Member</th><th class="n">Drill</th><th class="n">Team building</th><th class="n">Internal total</th><th class="n">External</th><th>Last drill</th><th>Last team building</th></tr>
    ${P.map(p=>{const x=p.hours||{};return `<tr><td>${esc(p.name)}</td><td class="n">${hr(x.drill)}</td><td class="n">${hr(x.team_building)}</td><td class="n">${hr(x.internal)}</td><td class="n">${hr(x.external)}</td><td>${fd(x.last_drill)}</td><td>${fd(x.last_tb)}</td></tr>`}).join('')}</table></div>`;
   const BM={};for(const r of d.by_month||[]){(BM[r.m]=BM[r.m]||{})[r.kind]=r}
@@ -250,8 +250,8 @@ async function pageDash(){
     if(!dcur){$('#dl').innerHTML='';return}
     const L=(dcur==='bad'?BAD:SOON).slice().sort((a,b)=>a.n.localeCompare(b.n)||a.k.localeCompare(b.k)),ppl=new Set(L.map(x=>x.n)).size;
     $('#dl').innerHTML=`<h2>${dcur==='bad'?'Expired or missing':'Due within 90 days or rerun'} <small>${L.length} items · ${ppl} people</small> <button class="lnk" id="dlc">Download CSV</button></h2>
-     <div class="tw"><table><tr><th>Member</th><th>Requirement</th><th>Status</th><th>Due</th></tr>${L.map(x=>`<tr><td><button class="lnk" onclick="location.hash='me=${x.id}'">${esc(x.n)}</button></td><td>${esc(x.k)}</td><td>${chip(x.s,null,x.via)}</td><td>${fd(x.due)}</td></tr>`).join('')}</table></div>`;
-    $('#dlc').onclick=()=>{const t=[['Member','Requirement','Status','Due'],...L.map(x=>[x.n,x.k,x.s,fd(x.due)])].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=`training-${dcur==='bad'?'expired-missing':'due-soon'}.csv`;a.click()};
+     <div class="tw"><table><tr><th>Member</th><th>Requirement</th><th>Status</th><th>Due</th><th>Last completed</th></tr>${L.map(x=>`<tr><td><button class="lnk" onclick="location.hash='me=${x.id}'">${esc(x.n)}</button></td><td>${esc(x.k)}</td><td>${chip(x.s,null,x.via)}</td><td>${fd(x.due)}</td><td>${fd(x.last)}</td></tr>`).join('')}</table></div>`;
+    $('#dlc').onclick=()=>{const t=[['Member','Requirement','Status','Due','Last completed'],...L.map(x=>[x.n,x.k,x.s,fd(x.due),fd(x.last)])].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download=`training-${dcur==='bad'?'expired-missing':'due-soon'}.csv`;a.click()};
     $('#dl').scrollIntoView({behavior:'smooth',block:'start'})});$('#vw').onchange=e=>{DV=e.target.value;pageDash().catch(fail)};
 }
 
