@@ -243,6 +243,7 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
           <span class="note" id="brNote" role="status"></span>
         </div>
         <p class="note">The report opens in a new tab, where you can print it or save it as a PDF. The same report for the month before is emailed to Fred on the 2nd.</p>
+        <div id="e19List"></div>
         <div id="brNeeds"></div>
       </div></div>
       <div class="card"><h2>Call natures <small>Every type of call, with its count and percent</small></h2><div class="in">
@@ -866,7 +867,14 @@ function brNeeds(d){const L=[...d.missed_ems.map(r=>({...r,side:'ems'})),...d.mi
   el.innerHTML=`<h3>${open?open+(open===1?' call needs':' calls need')+' a note':'Notes for this month'}</h3><p class="note" style="margin-top:0">CAD does not explain these. Type the reason (staffing, out of service, training) and it goes on the report and the email. No patient information.</p>`
    +L.map(r=>`<div class="brn"><div><b>${esc(r.when)}</b> · ${r.side==='ems'?'EMS':'Fire'} · ${esc(r.call)}, ${esc(r.where)}<br><span class="note">${esc(r.us||r.text)}</span></div>${can.reports?`<input maxlength="300" aria-label="Note for ${esc(r.when)}" value="${esc(r.note||'')}" placeholder="Reason"><button type="button" class="sm" data-bn="${esc(r.incident)}" data-side="${r.side}">Save</button>`:`<div>${esc(r.note||'Needs a note')}</div>`}</div>`).join('');
   $$('[data-bn]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.rpc('stats_note_set',{p_incident:b.dataset.bn,p_side:b.dataset.side,p_note:b.previousElementSibling.value});b.disabled=false;b.textContent=error?'Try again':'Saved';if(error)$('#brNote').textContent=error.message})}
-async function brCheck(){const k=$('#brMonth').value;$('#brNeeds').innerHTML='<p class="note">Checking for calls that need a note…</p>';try{const d=await brData();if(k===$('#brMonth').value)brNeeds(d)}catch(e){$('#brNeeds').innerHTML=`<p class="err">${esc(e.message||e)}</p>`}}
+// E19 from 1/1/27 on: the county may log our truck as E19, so a person marks each one (sql/86)
+async function e19Load(msg){const el=$('#e19List'),{data,error}=await sb.rpc('stats_e19_list');if(error){el.innerHTML=`<p class="err">Engine 19 check: ${esc(error.message)}</p>`;return}
+  const L=data||[],open=L.filter(r=>!r.whose).length;if(!L.length){el.innerHTML='';return}
+  el.innerHTML=`<h3>${open?`Engine 19: ${open} to check`:'Engine 19: all checked'}</h3><p class="note" style="margin-top:0">The county shows E19 responding. Check the ESO fire report, then mark whose truck it was. Until then it counts as Station 19.</p>`
+   +L.map(r=>`<div class="brn"><div><b>${esc(r.when)}</b> · ${esc(r.incident)} · ${esc(r.call)}, ${esc(r.where)}<br><span class="note">E19 ${esc(r.e19)}. ${r.ours?'Also responded: '+esc(r.ours):'No 19-1 apparatus logged responding'}.</span></div>${can.reports?[['19-1','Ours (19-1)'],['19','Station 19']].map(([v,t])=>`<button type="button" class="sm${r.whose===v?' go':''}" aria-pressed="${r.whose===v}" data-e19="${esc(r.incident)}" data-w="${v}">${t}</button>`).join(''):`<div>${r.whose?(r.whose==='19'?'Station 19':'Ours (19-1)'):'Not checked'}</div>`}</div>`).join('')+`<p class="note" role="status">${esc(msg||'')}</p>`;
+  $$('[data-e19]').forEach(b=>b.onclick=async()=>{$$('[data-e19]').forEach(x=>x.disabled=true);const off=b.getAttribute('aria-pressed')==='true',{error}=await sb.rpc('stats_e19_set',{p_incident:b.dataset.e19,p_whose:off?null:b.dataset.w});await e19Load(error?error.message:off?'Mark removed.':'Saved. The numbers are updated.');if(!error&&$('#brMonth').value)brNeedsLoad()})}
+async function brCheck(){e19Load();return brNeedsLoad()}
+async function brNeedsLoad(){const k=$('#brMonth').value;$('#brNeeds').innerHTML='<p class="note">Checking for calls that need a note…</p>';try{const d=await brData();if(k===$('#brMonth').value)brNeeds(d)}catch(e){$('#brNeeds').innerHTML=`<p class="err">${esc(e.message||e)}</p>`}}
 // Call natures: every type, any dates
 let cnLast=null;
 async function cnData(){const a=$('#sfFrom').value,b=$('#sfTo').value;if(!a||!b)throw new Error('Pick both dates.');const {data,error}=await sb.rpc('stats_natures',{p_from:a,p_to:b});if(error)throw error;return cnLast={...data,from:a,to:b}}
