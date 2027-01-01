@@ -295,6 +295,8 @@ body.day .tcol.ems{background:linear-gradient(180deg,#dce8f7 0%,#fff 55%)}body.d
 .tp{background:rgba(127,127,127,.13);border-radius:1vh;padding:1vh .5vw;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.4vh}
 .tp img{height:7.5vh;width:auto;filter:drop-shadow(0 .2vh .5vh #0006)}.tp .tpl{font:800 3vh/7.5vh "Barlow Condensed"}
 .tpv{font:800 4.4vh/1 Barlow,sans-serif;padding-bottom:.3vh;border-bottom:.5vh solid transparent}.tpn{font-size:1.6vh;opacity:.7}
+/* How we count, one line under the Turnout and Operations slides; same rules as Statistics and the reports (Fred 2027-01-01) */
+.withhow{display:flex;flex-direction:column;height:100%;gap:1vh}.withhow>:first-child{flex:1;min-height:0;height:auto}.how{font-size:1.6vh;line-height:1.2;opacity:.85}
 .s-ok{border-bottom-color:#2e7d4a!important}.s-warn{border-bottom-color:#e0a21a!important}.s-bad{border-bottom-color:#e0533d!important}
 /* Operations slide */
 .ops{display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:1.2vh 1.2vw;height:100%}
@@ -324,6 +326,7 @@ body.day .tcol.ems{background:linear-gradient(180deg,#dce8f7 0%,#fff 55%)}body.d
   .trow{gap:8px}.trow div{font-size:11px;line-height:1.25}.trow b{font-size:22px;border-bottom-width:3px}
   .tps{gap:6px;margin-top:4px}.tp{padding:6px 2px;border-radius:8px}.tp img{height:38px}.tp .tpl{font-size:16px;line-height:38px}
   .tpv{font-size:18px;border-bottom-width:3px}.tpn{font-size:10px}
+  .withhow{height:auto}.how{font-size:12px}
   .ops{grid-template-columns:1fr;grid-template-rows:none;gap:10px;height:auto}
   .ob{padding:10px 12px;border-radius:10px}.ob.towns{grid-row:auto}
   .ob h5{font-size:13px;white-space:normal;flex-wrap:wrap;gap:4px 8px;margin-bottom:6px}
@@ -521,7 +524,7 @@ const DEMO=new URLSearchParams(location.search).has('demo');
 const PERSONAL=new URLSearchParams(location.search).get('view')==='me'; // a member's own view from Connect: not a station screen (Fred 12/14)
 const HOLD=new URLSearchParams(location.search).has('hold')||PERSONAL; // presentation mode: slides stay until clicked
 const MEMBER_COLS='id,eso_id,name,eso_name,title,ems_level,fire_quals,member_type,is_officer,active';
-const VERSION='2026-12-24d';
+const VERSION='2027-01-01a';
 const SLIDES={roster:'On duty',tomorrow:"Tomorrow's crew",calendar:'Upcoming events',apparatus:'Apparatus status',rotation:'EMS unit rotation',bod:'Board meeting countdown (7 days before, ends at the start)',quote:'Words to lead by (quotes)',announce:'Announcements',faces:'Faces of Station 19-1',birthday:'Birthdays this month',facebook:'From our Facebook (latest Page posts, past 3 weeks)',training:'Training (next drill, this week\'s TB)',calls:'Recent calls',turnout:'Turnout times',ops:'Operations (calls, towns, response)',weather:'Weather',roads:'Road closures (only when there are any)',floodmap:'Flood map (only during a flood watch or warning)',creek:'Pennypack Creek level (only during a flood watch or warning)',news:'News & sports',traffic:'Traffic',deck:'Google Slides deck'};
 const DEF={screen:'',rot:20,run:90,vol:0.8,name:'Station 19-1',station:'2815 Buck Rd, Bryn Athyn, PA 19009',appCsv:'',annCsv:'',deckUrl:'',tzoom:15,tarea:1,theme:'auto',slides:{roster:true,tomorrow:true,calendar:true,news:true,apparatus:true,announce:true,calls:true,turnout:true,ops:true,weather:true,roads:true,floodmap:true,creek:true,traffic:true,deck:false,rotation:true,faces:true,bod:true,quote:true,birthday:true,training:true,facebook:true}};
 // Samples shown until apparatus/announcements are entered in admin
@@ -642,7 +645,7 @@ function turnoutHtml(){
       <div class="tsub">average, first unit out · ${a?a.n:0} calls · ${a&&a.pct_target!=null?a.pct_target+'% within target':''}</div>
       <div class="trow"><div><b>${ms(f&&f.avg_s)}</b>dispatch to on scene</div><div><b class="${sm(d)}">${ms(d&&d.avg_s)}</b>day 0600-1800</div><div><b class="${sm(n)}">${ms(n&&n.avg_s)}</b>night 1800-0600</div></div>
       <div class="tps">${pl}</div></div></div>`};
-  return `<div class="turn">${col('ems','EMS','🚑')}${col('fire','FIRE','🚒')}</div>`;
+  return `<div class="withhow"><div class="turn">${col('ems','EMS','🚑')}${col('fire','FIRE','🚒')}</div><div class="how"><b>How we count:</b> dispatch to our first unit on the road. All turnouts count except under 5 seconds (already moving) or over 60 minutes (logging error).</div></div>`;
 }
 // ================= operations (year to date): towns, response, volume, both ambulances out, transports, cancels, mutual aid =================
 let ops=null;
@@ -684,7 +687,7 @@ function opsHtml(){
   const peak=[...Array(24).keys()].sort((a,b)=>hc(b)-hc(a))[0],DAYS=['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'],bd=[...(O.days||[])].sort((a,b)=>b.calls-a.calls)[0];
   const B=O.both_committed||{},E=O.ems||{},td=E.dispatches||E.ems_calls,tr=td?Math.round(100*E.transports/td):null,C=O.cancels||{},MA=O.mutual_aid||{};
   const ag=Object.entries(MA.by_agency||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,n])=>`${esc(a)} (${n})`).join(', ');
-  return `<div class="ops">
+  return `<div class="withhow"><div class="ops">
     <div class="ob towns">${towns}</div>
     <div class="ob"><h5>By platoon <span><span class="e">EMS</span> · <span class="f">Fire</span></span></h5><div class="ops4">${['A','B','C','D'].map(P).join('')}</div>
       <h5 style="margin-top:1vh">By hour <span>busiest ${String(peak).padStart(2,'0')}00${bd?' · '+DAYS[bd.d]:''}</span></h5><div class="hbars">${bars}</div><div class="hlab"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>
@@ -697,7 +700,7 @@ function opsHtml(){
       <span class="e">EMS</span><span>${(C.ems||{}).cancelled||0}</span><span>${(C.ems||{}).disregarded||0}</span>
       <span class="f">Fire</span><span>${(C.fire||{}).cancelled||0}</span><span>${(C.fire||{}).disregarded||0}</span></div>
       <div class="sm" style="margin-top:auto">Calls where we were dispatched and none of our units arrived. Crew swaps and extra units sent home after ours arrived are not counted. Disregarded = tones and print.</div></div>
-  </div>`;
+  </div><div class="how"><b>How we count:</b> every call dispatched to us, including canceled and recalled. Response is dispatch to our first unit on scene.</div></div>`;
 }
 function subscribe(){
   const ch=sb.channel('display');let t;const re=()=>{clearTimeout(t);t=setTimeout(load,500)};

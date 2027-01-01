@@ -181,7 +181,29 @@ var BoardReport = (function () {
     });
     if (part === 1) return h + '</tbody></table>';
     return h + '</tbody></table><div class="f">Percent is of the total line above each group, year to date. 2nd ambulance: dispatched while another 319 ambulance was still assigned to an earlier call, counted even if recalled. Hours committed run from dispatch to back in service. ' +
-      'The Excel version and the full counting rules are in Connect, Statistics.</div>';
+      'The counting rules are on the next page. The Excel version is in Connect, Statistics.</div>';
+  }
+  // How we count: the one list of rules shown on the Board report and on Statistics. The public and Township reports use the
+  // same rules in the same words (Fred 1/1/2027). Change a rule in the database, here, and in those reports together.
+  function methods(Y) {
+    return [
+      ['Where the numbers come from', 'Montgomery County dispatch (CAD) reports. Calls missing from a county file are filled in from their CAD clear reports.'],
+      ['EMS calls', 'Each EMS call dispatched to us counts once, even if two of our ambulances go. Canceled calls and calls another agency covered still count.'],
+      ['EMS transports', 'Each patient trip to a hospital by one of our ambulances.'],
+      ['EMS unavailable (no crew free)', 'A Lower Moreland or Bryn Athyn call where no ambulance crew of ours arrived, and another ambulance did or none of ours could be assigned.'],
+      ['Second ambulance', 'One of our ambulances sent while another was still on an earlier call, counted even if it was then recalled.'],
+      ['Fire dispatches', 'Every call dispatched to our fire station, including fire police calls and EMS calls our truck added itself to. A scene sent to both fire and EMS counts once on each side.'],
+      ['Responded', 'At least one fire truck was logged on the road or on scene. Ambulances, fire police and officers in their own vehicles do not count as a truck.'],
+      ['Recalled or canceled', 'Still counted as a call. Dispatch logged a recall or hold, or our trucks were released within 3 minutes without going on the road.'],
+      ['When the clock starts', 'EMS: the first dispatch of one of our ambulances. Fire: the dispatch of Engine 19 or 19-1, whichever is first, for both stations.'],
+      ['Turnout (dispatch to on the road)', 'First unit out. Every turnout counts, however slow, for both stations. Left out: under 5 seconds, when the unit was already moving as dispatch added it, and over 60 minutes, which is a logging error.'],
+      ['Response time (dispatch to on scene)', 'First unit to arrive. Calls with no arrival time, or one over 60 minutes, are left out of the average.'],
+      ['Call types', 'The reason 911 gave when it dispatched the call, not what crews found.']
+    ].concat(Y === 2026 || Y === 2027 ? [['Corrections to 2026 records', 'Engine 19 did not run, so when the county shows it responding, it was our truck under the wrong number (35 shared calls). Tower 19 counts as ours on the 13 calls our crew staffed it. Our engine answered the August 28 alarm, which the county never logged. Four calls on December 31 came from clear reports.']] : []);
+  }
+  function methodsHtml(Y) {
+    return '<table class="d"><thead><tr><th style="width:27%">What we report</th><th style="width:73%">How we count it</th></tr></thead><tbody>' + methods(Y).map(function (r) { return '<tr><td><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>' +
+      '<div class="f">The same rules are used for every month and year, on the Connect Statistics page, on the station displays, and in our public and Township reports.</div>';
   }
   function page(title, body, print) {
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + CSS +
@@ -189,6 +211,7 @@ var BoardReport = (function () {
       '</style></head><body>' + (print ? '<div class="bar"><button onclick="window.print()">Print or save as PDF</button>In the print window, choose &ldquo;Save as PDF&rdquo; to keep a copy.</div>' : '') + body + '</body></html>';
   }
   return {
+    methods: methods,
     title: function (d) { return 'BAFC Fire and EMS Board Report ' + MON[d.month - 1] + ' ' + d.year; },
     needs: function (d) { return d.missed_ems.filter(function (r) { return r.needs_note; }).length + d.missed_fire.filter(function (r) { return r.needs_note; }).length; },
     html: function (d, print) {
@@ -199,7 +222,8 @@ var BoardReport = (function () {
         section('Calls we did not respond to: ' + M + ' ' + Y, 'EMS: where our crews were and what they were doing, from the county unit times', missed(d, 'ems')) +
         section('Fire calls we did not respond to, and EMS assists: ' + M + ' ' + Y, 'From the county unit times and CAD recall notes', missed(d, 'fire')) +
         section('Monthly statistics: ' + Y, 'Dispatches and transports, ' + span + ' ' + Y, ken(d, Y, 1)) +
-        section('Monthly statistics: ' + Y, 'Hospitals, availability, mutual aid and facilities, ' + span + ' ' + Y, ken(d, Y, 2), true), print);
+        section('Monthly statistics: ' + Y, 'Hospitals, availability, mutual aid and facilities, ' + span + ' ' + Y, ken(d, Y, 2)) +
+        section('How we count', 'The rules behind every number in this report', methodsHtml(Y), true), print);
     },
     naturesHtml: function (n, from, to, print) {
       var f = function (s) { var p = s.split('-'); return +p[1] + '/' + +p[2] + '/' + p[0]; }, W = [64, 18, 18];

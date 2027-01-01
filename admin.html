@@ -251,6 +251,7 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
         <div class="stf"><button type="button" class="go" id="cnGo">Show call natures</button><button type="button" id="cnPrint">Print or save as PDF</button><button type="button" id="cnXls">Download (Excel)</button><span class="note" id="cnNote" role="status"></span></div>
         <div id="cnOut" class="cnout"></div>
       </div></div>
+      <div class="card"><h2>How we count <small>The same rules for this page, the Board report, the station displays, and the public and Township reports</small></h2><div class="in"><details id="stHow"><summary>Show the rules</summary><div style="overflow-x:auto"><table id="stHowT"></table></div></details></div></div>
       <div class="sttiles" id="stTiles"></div>
       <div class="stcols">
         <div class="stmain">
@@ -852,11 +853,12 @@ function csvDl(name,rows){if(!rows.length)return;const k=Object.keys(rows[0]),q=
 // Board report in Ken's format (same rows as bod-report/Code.gs), built from the statistics engine (sql/47)
 const BR_MONTHS=['January','February','March','April','May','June','July','August','Sept.','October','November','December'];
 // Combined fire and EMS Board report (data: board_report_data, sql/53; layout: board-report.js, shared with the monthly email)
-const BR_JS='board-report.js?v=20261222a';
+const BR_JS='board-report.js?v=20270101a';
 const brMon=()=>$('#brMonth').value.split('-').map(Number);
 function openDoc(w,html){w.document.open();w.document.write(html);w.document.close()}
 const brClean=t=>String(t||'').replace(/\s*\([^)]*\)/g,'').replace(/\s+at\s+[^,;.]+(,\s*[A-Z]{2,5}\b)?/g,'').replace(/,\s*to\s+[^,;.]+/gi,'').replace(/\s+([,;.])/g,'$1').replace(/\s{2,}/g,' ').trim();
 async function brData(){const [y,m]=brMon();await loadScript(BR_JS);const {data,error}=await sb.rpc('board_report_data',{p_year:y,p_month:m});if(error)throw error;return data}
+$('#stHow').addEventListener('toggle',async()=>{if(!$('#stHow').open||$('#stHowT').innerHTML)return;try{await loadScript(BR_JS);$('#stHowT').innerHTML=BoardReport.methods(2026).map(r=>`<tr><th style="text-align:left;vertical-align:top;min-width:150px">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}catch(e){$('#stHowT').innerHTML='<tr><td>Could not load the rules. Refresh and try again.</td></tr>'}});
 async function brGenerate(){const w=window.open('','_blank');if(!w){$('#brNote').textContent='Your browser blocked the new tab. Allow pop-ups for this site, then try again.';return}
   w.document.write('<p style="font:16px Arial;padding:30px">Building the Board report…</p>');$('#brNote').textContent='Building…';
   try{const d=await brData();openDoc(w,BoardReport.html(d,true));const n=BoardReport.needs(d);$('#brNote').textContent='Opened in a new tab.'+(n?' '+n+(n===1?' call still needs a note.':' calls still need a note.'):'');brNeeds(d)}
