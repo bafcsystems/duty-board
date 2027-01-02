@@ -264,6 +264,11 @@ code{background:var(--alt);border:1px solid var(--line);border-radius:4px;paddin
           <div class="card"><h2>EMS calls by platoon</h2><div class="in"><div class="stpl" id="stPl"></div></div></div>
         </div>
       </div>
+      <div class="card"><h2>Calls we could not cover, and what each station did <small>Same counts as the Township report</small></h2><div class="in">
+        <p class="note" style="margin-top:0">Uses the From and To dates at the top of this page, not the town, platoon or day filters.</p>
+        <div id="covOut" style="overflow-x:auto"></div>
+        <details><summary>How these are counted</summary><p class="note">EMS: first due calls with no crew of ours. Each has one reason, checked in this order: a building fire our crews were working; two or more of our ambulances on other calls; one on another call and our fire truck went to the patient; crews on a fire call, or cleared from one within 10 minutes; one on another call. If none fits, it shows a reason a person gave, or Not explained.</p><p class="note">Fire: the same rule for both stations. A truck responded if it was logged on the road or on scene. Recalled means trucks were released within 3 minutes, or dispatch logged a recall or hold.</p></details>
+      </div></div>
       <div class="card hide" id="stDrill"><h2><span id="stDrillT"></span> <small><button type="button" class="sm" id="stDrillCsv">Download</button> <button type="button" class="sm" id="stDrillX">Close</button></small></h2><div class="in" style="overflow-x:auto"><table id="stDrillTb"></table></div></div>
     </section>
     <section data-tab="preplans" class="hide">
@@ -818,7 +823,15 @@ function stRange(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),t=new Da
 function stArgs(){return {p_from:$('#sfFrom').value,p_to:$('#sfTo').value,p_town:$('#sfTown').value||null,p_platoon:$('#sfPl').value||null,p_period:$('#sfPer').value||null}}
 async function loadStats(){$('#sfErr').textContent='';const a=stArgs();if(!a.p_from||!a.p_to){$('#sfErr').textContent='Pick both dates.';return}
   $('#stTiles').innerHTML='<p class="note">Loading…</p>';const {data,error}=await sb.rpc('stats_dashboard',a);
-  if(error){$('#sfErr').textContent=error.message;$('#stTiles').innerHTML='';return}stLast=data;renderStats(data)}
+  if(error){$('#sfErr').textContent=error.message;$('#stTiles').innerHTML='';return}stLast=data;renderStats(data);covLoad(a)}
+// Uncovered EMS calls by reason, and what each station did on fire calls (sql/92)
+async function covLoad(a){const el=$('#covOut');el.innerHTML='<p class="note">Loading…</p>';const {data:d,error}=await sb.rpc('stats_coverage',{p_from:a.p_from,p_to:a.p_to});
+  if(error){el.innerHTML=`<p class="err">${esc(error.message)}</p>`;return}
+  const row=(t,...v)=>`<tr><td>${t}</td>${v.map(x=>`<td class="n">${nf(x)}</td>`).join('')}</tr>`;
+  el.innerHTML=`<h3>EMS: ${nf(d.uncovered)} of ${nf(d.ems_calls)} first due calls</h3><table><thead><tr><th>What our crews were doing</th><th class="n">Calls</th></tr></thead><tbody>`
+   +d.reasons.map(r=>row(`<details><summary>${esc(r[0])}</summary>${r[2].map(c=>`<div class="note">${esc(c[1])} · ${esc(c[0])} · ${esc(c[2]||'')}</div>`).join('')}</details>`,r[1])).join('')+`</tbody></table>`
+   +`<table><tbody>${row('Uncovered calls when an ambulance of ours was in another town',d.away)}${row('Uncovered calls our fire truck reached before any outside ambulance (building fires left out)',d.truck_first)}${row(`Calls our ambulance reached while another of ours was out (of ${nf(d.second_of)})`,d.second)}${row(`Calls our ambulance reached while our crews were on a fire call (of ${nf(d.onfire_of)})`,d.onfire)}</tbody></table>`
+   +`<h3>Fire: what happened when each station was sent</h3><table><thead><tr><th>Outcome</th><th class="n">19-1 BAFC</th><th class="n">19 HVFC</th></tr></thead><tbody>${d.outcomes.map(o=>row(esc(o[0]),o[1],o[2])).join('')}</tbody><tfoot>${row('<b>Calls dispatched</b>',d.sent[0],d.sent[1])}</tfoot></table>`}
 function stTile(l,v,sub,f,metric){return `<div class="sttile${f?' f':''}"><div class="l">${esc(l)}</div><b>${metric?`<a class="dr" data-m="${metric}">${v}</a>`:v}</b><span>${esc(sub)}</span></div>`}
 function renderStats(d){const t=d.totals||{},tg=d.targets||{};
   $('#stRef').textContent=d.refreshed?'Numbers rebuilt '+new Date(d.refreshed).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · every 15 min':'';
